@@ -41,13 +41,20 @@
     <p class="warn" id="warn" role="status" hidden><span data-t="hard"></span> <button type="button" id="darken" data-t="darken"></button></p>
   </section>
 
-  <form id="form" autocomplete="off">
-    <fieldset class="presets" id="presets"><legend data-t="start"></legend></fieldset>
+  <button type="button" class="mini" id="mini" data-l="seeBig" hidden><canvas width="320" height="240"></canvas></button>
 
-    <div class="mix"><button type="button" id="surprise" data-t="surprise"></button> <button type="button" id="reset" data-t="reset"></button></div>
+  <form id="form" autocomplete="off">
+    <section class="starts" aria-labelledby="h-start">
+      <h2 id="h-start" data-t="start"></h2>
+      <p class="about" data-t="startHint"></p>
+      <div class="tabs" id="kinds" role="group" data-lg="kinds"></div>
+      <fieldset class="presets" id="presets"><legend class="hide" data-t="start"></legend></fieldset>
+      <div class="mix"><button type="button" id="surprise" data-t="surprise"></button> <button type="button" id="undo" data-t="undo" disabled></button> <button type="button" id="reset"></button></div>
+    </section>
 
     <details open>
       <summary><h2 data-t="background"></h2></summary>
+      <div class="tabs" id="sceneKinds" role="group" data-lg="sceneKinds"></div>
       <fieldset class="scenes" id="scenes"><legend class="hide" data-t="background"></legend></fieldset>
       <div id="drawn">
         <div class="colors" id="colors"></div>

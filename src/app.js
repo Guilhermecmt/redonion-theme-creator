@@ -5,12 +5,13 @@ const $ = id => document.getElementById(id);
 const FONT_NAMES = { Rubik: 'Rubik', Nunito: 'Nunito', Exo2: 'Exo 2', Oswald: 'Oswald', Jersey10: 'Jersey 10' };
 const TEXT = {
   en: {
-    title: 'Make a theme for your Miyoo', lead: 'Pick a background, shape the glass, choose the letters, and look at it on the screen. Then save a theme for RedOnion.',
+    title: 'Make a theme for your Miyoo', lead: 'Start from a ready-made theme, change what you like, and look at it on the screen. Then save it for RedOnion.',
     preview: 'Preview', loading: 'Getting ready…', see: 'Screen to look at', screens: { home: 'Home', list: 'Games', settings: 'Settings', tweaks: 'Tweaks', dialog: 'Question', on: 'Turning on', off: 'Turning off', charging: 'Charging' },
     up: 'Up', down: 'Down', left: 'Left', right: 'Right', keyA: 'A, open', keyB: 'B, back',
     hard: 'The text is hard to read with this look.', darken: 'Fix it',
-    start: 'Start from', background: 'Background', scenes: { waves: 'Waves', gradient: 'Gradient', stars: 'Stars', mountains: 'Mountains', retro: 'Retro sunset', shapes: 'Shapes', bokeh: 'Blurred lights', buttons: 'Buttons', photo: 'My photo' },
-    sky: 'Sky', base: 'Darkest', wave: 'Wave', color: 'Color', shuffle: 'Change the drawing', surprise: 'Surprise me', reset: 'Back to the first look', mix: 'Mix',
+    start: 'Start from', background: 'Background', scenes: { waves: 'Waves', gradient: 'Gradient', shapes: 'Facets', bokeh: 'Blurred lights', marble: 'Marble', topo: 'Contour map', hexagons: 'Hexagons', forest: 'Forest', northern: 'Northern lights', peaks: 'Snowy peaks', mountains: 'Hills', sakura: 'Cherry blossom', beach: 'Beach', underwater: 'Under the sea', volcano: 'Volcano', stars: 'Outer space', western: 'Wild West', pyramids: 'Pyramids', castle: 'Castle', ship: 'Pirate ship', cyberpunk: 'Cyberpunk', retro: 'Retro sunset', code: 'Code rain', circuit: 'Circuit', blocks: 'Falling blocks', maze: 'Maze', buttons: 'Buttons', photo: 'My photo' },
+    groups: { top: 'Highlights', nature: 'Nature', adventure: 'Adventure', future: 'Future and games', abstract: 'Abstract', waves: 'Waves' }, startHint: 'Each one changes the whole theme. Then adjust what you like below.', kinds: 'Kind of theme', sceneKinds: 'Kind of background', undo: 'Undo', seeBig: 'Go to the preview', back: n => `Back to “${n}”`,
+    sky: 'Sky', base: 'Darkest', wave: 'Wave', color: 'Color', shuffle: 'Change the drawing', surprise: 'Surprise me', mix: 'Mix',
     photoStyle: 'Colors of the photo', vignette: 'Dark borders', texture: 'Texture', duoDark: 'Dark parts', duoLight: 'Light parts',
     glass: 'Glass', glassAbout: 'Corners, frost, tint and the selected line', round: 'Round corners', frost: 'Clear to frosted', bend: 'Bend', halo: 'Glow', tintAmount: 'Tint', tint: 'Color of the tint', row: 'Selected line',
     letters: 'Letters and symbols', lettersAbout: 'Font, colors, icons and the word at the top', font: 'Font', ink: 'Letters', symbol: 'Symbols', inkhint: 'Dark colors are made lighter, because the system also writes over dark boxes. The symbols inside Tweaks belong to the system and do not change.', icons: 'Symbols of the home screen', word: 'Word at the top',
@@ -26,12 +27,13 @@ const TEXT = {
     credits: 'Glass look by Guilhermecmt. White symbols from Silky RedOnion, by DiMo + fireball33x. RedOnion logo by dredvm. Rubik, Nunito, Exo 2, Oswald and Jersey 10 fonts, SIL Open Font License 1.1.', code: 'Free software (GPL-3.0). Code and new versions:'
   },
   pt: {
-    title: 'Crie um tema para o seu Miyoo', lead: 'Escolha um fundo, molde o vidro, troque as letras e veja na tela como fica. Depois salve um tema para o RedOnion.',
+    title: 'Crie um tema para o seu Miyoo', lead: 'Comece por um tema pronto, mude o que quiser e veja na tela como fica. Depois salve para o RedOnion.',
     preview: 'Prévia', loading: 'Preparando…', see: 'Tela para ver', screens: { home: 'Início', list: 'Jogos', settings: 'Ajustes', tweaks: 'Tweaks', dialog: 'Pergunta', on: 'Ligando', off: 'Desligando', charging: 'Carregando' },
     up: 'Para cima', down: 'Para baixo', left: 'Esquerda', right: 'Direita', keyA: 'A, abrir', keyB: 'B, voltar',
     hard: 'O texto está difícil de ler com este visual.', darken: 'Consertar',
-    start: 'Comece por', background: 'Fundo', scenes: { waves: 'Ondas', gradient: 'Degradê', stars: 'Estrelas', mountains: 'Montanhas', retro: 'Pôr do sol retrô', shapes: 'Formas', bokeh: 'Luzes desfocadas', buttons: 'Botões', photo: 'Minha foto' },
-    sky: 'Céu', base: 'Mais escura', wave: 'Onda', color: 'Cor', shuffle: 'Mudar o desenho', surprise: 'Surpreenda-me', reset: 'Voltar ao visual inicial', mix: 'Mistura',
+    start: 'Comece por', background: 'Fundo', scenes: { waves: 'Ondas', gradient: 'Degradê', shapes: 'Facetas', bokeh: 'Luzes desfocadas', marble: 'Mármore', topo: 'Mapa de relevo', hexagons: 'Hexágonos', forest: 'Floresta', northern: 'Aurora boreal', peaks: 'Picos nevados', mountains: 'Serra', sakura: 'Cerejeiras', beach: 'Praia', underwater: 'Fundo do mar', volcano: 'Vulcão', stars: 'Espaço', western: 'Faroeste', pyramids: 'Pirâmides', castle: 'Castelo', ship: 'Navio pirata', cyberpunk: 'Cyberpunk', retro: 'Pôr do sol retrô', code: 'Chuva de código', circuit: 'Circuito', blocks: 'Blocos', maze: 'Labirinto', buttons: 'Botões', photo: 'Minha foto' },
+    groups: { top: 'Destaques', nature: 'Natureza', adventure: 'Aventura', future: 'Futuro e jogos', abstract: 'Abstrato', waves: 'Ondas' }, startHint: 'Cada um muda o tema inteiro. Depois ajuste o que quiser abaixo.', kinds: 'Tipo de tema', sceneKinds: 'Tipo de fundo', undo: 'Desfazer', seeBig: 'Ir para a prévia', back: n => `Voltar a “${n}”`,
+    sky: 'Céu', base: 'Mais escura', wave: 'Onda', color: 'Cor', shuffle: 'Mudar o desenho', surprise: 'Surpreenda-me', mix: 'Mistura',
     photoStyle: 'Cores da foto', vignette: 'Bordas escuras', texture: 'Textura', duoDark: 'Partes escuras', duoLight: 'Partes claras',
     glass: 'Vidro', glassAbout: 'Cantos, fosco, cor e a linha selecionada', round: 'Cantos redondos', frost: 'Claro a fosco', bend: 'Distorção', halo: 'Brilho em volta', tintAmount: 'Cor no vidro', tint: 'Cor do vidro', row: 'Linha selecionada',
     letters: 'Letras e símbolos', lettersAbout: 'Fonte, cores, ícones e a palavra do topo', font: 'Fonte', ink: 'Letras', symbol: 'Símbolos', inkhint: 'Cores escuras são clareadas, porque o sistema também escreve sobre caixas escuras. Os símbolos dentro do Tweaks são do sistema e não mudam.', icons: 'Símbolos do início', word: 'Palavra do topo',
@@ -48,27 +50,11 @@ const TEXT = {
   }
 };
 
-// ---------- ready-made palettes ----------
-const GLOWS = [[.12, .25, .35, .45, '', .55], [.8, .3, .4, .4, '', .45], [.5, .85, .55, .35, '', .4], [.95, .85, .3, .35, '', .35]];
-const RIBBONS = [[.3, .1, .9, .4, .22, '', .55], [.46, .13, .8, 2.2, .24, '', .6], [.6, .1, 1.1, 4, .22, '', .42], [.72, .09, .9, 5.4, .22, '', .45]];
-const darker = (c, f) => '#' + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * f).toString(16).padStart(2, '0')).join('');
-const tint = (rows, colors) => rows.map((r, i) => r.map((v, k) => (k === rows[0].length - 2 ? colors[i] : v)));
-const palette = (name, base, accent, light, waves, glows) => ({ name, base, accent, light, glows: glows || tint(GLOWS, waves.map(c => darker(c, .7))), ribbons: tint(RIBBONS, waves) });
-const PRESETS = [
-  palette('Aurora', '#0a0c1e', '#ff3b5c', .80, ['#7a4dff', '#ff3d7f', '#ff9a3d', '#19c8ff'], tint(GLOWS, ['#5a1fd0', '#0a6cff', '#ff2d6f', '#00c2a8'])),
-  { name: 'Rubi', base: '#12060a', accent: '#ff3b52', light: .86, glows: [[.15, .3, .35, .45, '#8a0f2c', .6], [.85, .25, .35, .4, '#4a0a3a', .6], [.55, .9, .55, .35, '#c2183f', .45]],
-    ribbons: tint(RIBBONS.map((r, i) => (i === 2 ? [.6, .1, 1.1, 4, .22, '', .4] : r)), ['#b3123c', '#ff3b52', '#ff7a4d', '#d0246b']) },
-  palette('Lagoon', '#03141c', '#ffb02e', .72, ['#1c7ed6', '#0fb5a6', '#6be3c0', '#2b59ff']),
-  palette('Forest', '#07130c', '#f5c02c', .66, ['#1f8a4c', '#7cb518', '#2a9d8f', '#c7d36f']),
-  palette('Dusk', '#160a1c', '#ff8a3d', .80, ['#5b2a86', '#e0457b', '#ff9e5e', '#3c3fae']),
-  palette('Graphite', '#0b0d11', '#4da3ff', .72, ['#566276', '#8794aa', '#444f60', '#a3b0c4'])
-];
-
-// ---------- what else can be changed: these values give the first look ----------
-const FIRST = { seed: 1, photoStyle: 'color', duo: ['#1b0b3a', '#ff9a6b'], vignette: 0, texture: 'none', round: 1, frost: 0, bend: 1, tint: '#7a4dff', tintAmount: 0, halo: 1, row: 'glass', font: 'Rubik', ink: '#ffffff', symbol: '#ffffff', icons: 'full', word: '' };
+/*STARTS*/
+/*SURPRISE*/
 
 // ---------- state ----------
-const state = { lang: (navigator.language || 'en').toLowerCase().startsWith('pt') ? 'pt' : 'en', look: structuredClone(PRESETS[0]), opts: structuredClone(FIRST), bg: 'waves', image: null, photo: null, screen: 'home', sel: { home: 1, list: 2, settings: 1, tweaks: 0, charging: 14 }, named: false, light: { waves: .8 }, file: '' };
+const state = { lang: (navigator.language || 'en').toLowerCase().startsWith('pt') ? 'pt' : 'en', look: structuredClone(PRESETS[0]), opts: structuredClone(FIRST), bg: 'waves', start: 'Aurora', marked: true, group: 'top', sceneGroup: 'abstract', image: null, photo: null, screen: 'home', sel: { home: 1, list: 2, settings: 1, tweaks: 0, charging: 14 }, named: false, light: { waves: .8 }, file: '' };
 const T = () => TEXT[state.lang];
 
 // ---------- engine: in a worker, or here when the browser refuses it ----------
@@ -101,11 +87,14 @@ const look = () => {
   const p = { ...structuredClone(state.look), ...structuredClone(state.opts) }; p.scene = state.bg === 'photo' ? 'waves' : state.bg; p.photo = state.bg === 'photo' && state.photo ? state.photo : null; p.blur = +$('blur').value; p.word = p.word.trim();
   p.name = cleanName($('name').value); p.author = $('author').value.trim(); return p;
 };
-const ctx = $('screen').getContext('2d');
+const ctx = $('screen').getContext('2d'), small = $('mini').firstElementChild.getContext('2d'); small.imageSmoothingQuality = 'high';
+// on a narrow page the screen scrolls away: a small copy stays in the corner
+new IntersectionObserver(([e]) => { $('mini').hidden = e.isIntersecting || e.boundingClientRect.top > 0; }, { threshold: .25 }).observe($('screen'));
+$('mini').addEventListener('click', () => { $('screen').scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
 let dirty = false, busy = false, changed = true;
 let fixing = 0;
 const working = () => $('screen').setAttribute('aria-busy', String(busy || dirty || fixing > 0));
-function draw(themeChanged = true) { changed ||= themeChanged; dirty = true; working(); if (!busy && ask) run(); }
+function draw(themeChanged = true) { if (themeChanged) keep(); changed ||= themeChanged; dirty = true; working(); if (!busy && ask) run(); }
 async function run() {
   busy = true;
   try {
@@ -113,7 +102,7 @@ async function run() {
       dirty = false; const fresh = changed; changed = false;
       if (fresh) await ask('set', [look()]);
       const name = state.screen, px = await ask('screen', [name, state.sel[name] ?? state.sel.list]);
-      ctx.putImageData(new ImageData(new Uint8ClampedArray(px), 640, 480), 0, 0);
+      ctx.putImageData(new ImageData(new Uint8ClampedArray(px), 640, 480), 0, 0); small.drawImage($('screen'), 0, 0, 320, 240);
       if (fresh && !dirty) $('warn').hidden = await ask('contrast') >= 4.45;
     }
   } finally { busy = false; working(); }
@@ -129,14 +118,33 @@ async function darken() { // the look that can be read, as near as possible to t
   if (mine === turn) { const { light, ...rest } = good; state.look.light = light; Object.assign(state.opts, rest); fill(); }
   draw();
 }
-async function thumbs() { // the backgrounds in the colours of now
-  const mine = ++thumbs.turn; await new Promise(r => setTimeout(r, 450));
-  for (const c of document.querySelectorAll('#scenes canvas')) {
-    while (busy || !ask) await new Promise(r => setTimeout(r, 40)); if (mine !== thumbs.turn) return;
-    const px = await ask('thumb', [{ ...look(), light: .85 }, c.dataset.scene]); c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px), 160, 66), 0, 0);
+const drawn = new Map(); // the ones already made in these colours
+async function thumbs() { // the backgrounds on view, in the colours of now
+  const mine = ++thumbs.turn, colors = JSON.stringify([state.look.base, state.look.ribbons, state.look.glows, state.opts.seed]); if (drawn.colors !== colors) { drawn.clear(); drawn.colors = colors; }
+  const paint = c => { const im = drawn.get(c.dataset.scene); if (im) c.getContext('2d').putImageData(im, 0, 0); return im; };
+  const missing = [...document.querySelectorAll('#scenes canvas')].filter(c => !paint(c)); if (!missing.length) return;
+  await new Promise(r => setTimeout(r, 350));
+  for (const c of missing) {
+    while (busy || !ask || fixing) await new Promise(r => setTimeout(r, 40)); if (mine !== thumbs.turn) return;
+    const plain = { ...state.look, seed: state.opts.seed, light: 1 }, px = await ask('thumb', [plain, c.dataset.scene]); if (mine !== thumbs.turn) return;
+    drawn.set(c.dataset.scene, new ImageData(new Uint8ClampedArray(px), 160, 66)); paint(c);
   }
 }
 thumbs.turn = 0;
+
+// ---------- undo ----------
+// Everything that changes the theme passes here. Moves of the same moment (a slider, the automatic brightness) are one step.
+const past = []; let now = '', timer = 0;
+const photo = () => JSON.stringify({ look: state.look, opts: state.opts, bg: state.bg, light: state.light, start: state.start, marked: state.marked });
+function keep() { clearTimeout(timer); timer = setTimeout(settle, 500); }
+function settle() {
+  clearTimeout(timer); if (fixing) { timer = setTimeout(settle, 200); return; }
+  const n = photo(); if (now && n !== now) { past.push(now); if (past.length > 60) past.shift(); } now = n; $('undo').disabled = !past.length;
+}
+$('undo').addEventListener('click', () => {
+  turn++; const n = photo(); if (n !== now) past.push(now); const before = past.pop(); if (!before) return;
+  Object.assign(state, JSON.parse(before)); now = before; showBackground(); showStarts(); fill(); draw(); clearTimeout(timer); thumbs(); $('undo').disabled = !past.length;
+});
 
 // ---------- the console ----------
 function show(name) { state.screen = name; const r = document.querySelector(`#screens [value=${name}]`); if (r) r.checked = true; label(); draw(false); }
@@ -154,10 +162,20 @@ $('miyoo').addEventListener('keydown', e => { const k = { ArrowUp: 'up', ArrowDo
 const label = () => $('screen').setAttribute('aria-label', T().preview + ': ' + T().screens[state.screen]);
 
 // ---------- settings ----------
-function wavePicture(p) { // small drawing of a palette for its button
-  const id = 'g' + p.name, line = r => { let d = ''; for (let x = 0; x <= 160; x += 8) d += (x ? 'L' : 'M') + x + ' ' + ((r[0] + r[1] * Math.sin(2 * Math.PI * r[2] * x / 160 + r[3])) * 66).toFixed(1); return d + 'V66H0Z'; };
-  return `<svg viewBox="0 0 160 66" preserveAspectRatio="none" aria-hidden="true"><rect width="160" height="66" fill="${p.base}"/>` +
-    p.ribbons.map((r, i) => `<linearGradient id="${id + i}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${r[5]}" stop-opacity=".8"/><stop offset="1" stop-color="${r[5]}" stop-opacity="0"/></linearGradient><path d="${line(r)}" fill="url(#${id + i})"/>`).join('') + `<circle cx="140" cy="16" r="7" fill="${p.accent}"/></svg>`;
+function tabs(box, groups, chosen) { box.innerHTML = Object.keys(groups).map(g => `<button type="button" data-group="${g}" aria-pressed="${g === chosen}">${T().groups[g]}</button>`).join(''); }
+function showStarts() {
+  tabs($('kinds'), START_GROUPS, state.group);
+  radios($('presets'), 'preset', START_GROUPS[state.group], state.marked ? state.start : '', v => { const i = ALL_STARTS.indexOf(v); return `<i style="background-position:${i % 8 / 7 * 100}% ${Math.floor(i / 8) / 4 * 100}%"></i>${startName(v, state.lang)}`; });
+  $('reset').textContent = T().back(startName(state.start, state.lang));
+}
+const PHOTO = '<svg viewBox="0 0 160 66" aria-hidden="true"><path d="M52 50l19-22 12 13 9-9 17 18zM98 20a5 5 0 1 0 .1 0" fill="#674f63"/></svg>';
+function showScenes() {
+  tabs($('sceneKinds'), SCENE_GROUPS, state.sceneGroup);
+  radios($('scenes'), 'bg', [...SCENE_GROUPS[state.sceneGroup], 'photo'], state.bg, v => (v === 'photo' ? PHOTO : `<canvas width="160" height="66" data-scene="${v}" aria-hidden="true"></canvas>`) + `<span>${T().scenes[v]}</span>`);
+}
+function showBackground() { // the group that holds the background of now
+  if (state.bg !== 'photo') state.sceneGroup = Object.keys(SCENE_GROUPS).find(g => SCENE_GROUPS[g].includes(state.bg));
+  showScenes(); $('drawn').hidden = state.bg === 'photo'; $('photo').hidden = state.bg !== 'photo';
 }
 function radios(box, name, items, checked, inner) { const d = box.querySelector('div') || box.appendChild(document.createElement('div')); d.innerHTML = items.map(v => `<label><input type="radio" name="${name}" value="${v}"${v === checked ? ' checked' : ''}>${inner(v)}</label>`).join(''); }
 function fill() {
@@ -175,7 +193,8 @@ function speak() {
   document.querySelectorAll('[data-lang]').forEach(e => e.setAttribute('aria-pressed', e.dataset.lang === state.lang));
   radios($('screens'), 'screen', Object.keys(T().screens), state.screen, v => T().screens[v]);
   document.querySelectorAll('[data-pick]').forEach(f => { const k = f.dataset.pick, all = T().picks[k]; radios(f, k, Object.keys(all), state.opts[k], v => (k === 'font' ? `<span style="font-family:${v}">${all[v]}</span>` : all[v])); });
-  document.querySelectorAll('#scenes span').forEach(e => { e.textContent = T().scenes[e.dataset.scene]; });
+  document.querySelectorAll('[data-lg]').forEach(e => e.setAttribute('aria-label', T()[e.dataset.lg]));
+  showStarts(); showScenes(); thumbs();
   fill(); label(); nameHint(); if (state.file) $('filename').textContent = state.file; $('fileerror').textContent = T().badphoto;
 }
 // The console runs commands with this name, and the card is FAT32: only plain characters.
@@ -188,8 +207,13 @@ function suggest(name) { if (!state.named) { $('name').value = 'My ' + name; nam
 
 document.querySelector('.lang').addEventListener('click', e => { if (e.target.dataset.lang) { state.lang = e.target.dataset.lang; $('done').textContent = ''; speak(); } });
 $('screens').addEventListener('change', e => show(e.target.value));
-$('presets').addEventListener('change', e => { state.look = structuredClone(PRESETS.find(p => p.name === e.target.value)); suggest(e.target.value); state.light = {};
-  if (state.bg === 'photo') mode('waves'); fill(); if (state.bg === 'waves') draw(); else { state.look.light = LIGHT[state.bg]; darken(); } thumbs(); });
+function begin(id) { // a whole ready-made theme; the word at the top is of the person and stays
+  const s = startLook(id); turn++; Object.assign(state, { start: id, marked: true, look: s.look, bg: s.bg, light: {}, opts: { ...s.opts, word: state.opts.word } });
+  suggest(startName(id, 'en')); showBackground(); fill(); draw(); thumbs(); $('reset').textContent = T().back(startName(id, state.lang));
+}
+$('presets').addEventListener('change', e => begin(e.target.value));
+$('kinds').addEventListener('click', e => { const g = e.target.dataset.group; if (g) { state.group = g; showStarts(); $('kinds').querySelector(`[data-group=${g}]`).focus(); } });
+$('sceneKinds').addEventListener('click', e => { const g = e.target.dataset.group; if (g) { state.sceneGroup = g; showScenes(); thumbs(); $('sceneKinds').querySelector(`[data-group=${g}]`).focus(); } });
 $('colors').addEventListener('input', e => {
   const i = +e.target.dataset.i, c = e.target.value, p = state.look;
   if (!i) p.base = darker(c, 1); else { p.ribbons[i - 1][5] = c; if (p.glows[i - 1]) p.glows[i - 1][4] = darker(c, .7); }
@@ -213,26 +237,18 @@ $('form').addEventListener('input', e => {
   if (k === 'tint' && !o.tintAmount) { o.tintAmount = .3; fill(); }
   draw();
 });
-$('reset').addEventListener('click', () => { const seed = state.opts.seed; state.opts = { ...structuredClone(FIRST), seed }; fill(); darken(); });
+$('reset').addEventListener('click', () => { begin(state.start); showStarts(); });
 $('surprise').addEventListener('click', () => {
-  const r = (a, b) => a + Math.random() * (b - a), one = all => all[Math.floor(Math.random() * all.length)], h = r(0, 360), step = one([28, 45, 70, 120, 180]);
-  const hsl = (a, s, l) => { const f = n => { const k = (n + a / 30) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); };
-  const waves = [0, 1, 2, -1].map(i => hsl((h + step * i + 720) % 360, r(.6, .95), r(.45, .66)));
-  state.look = structuredClone(palette('Mix', hsl(h, .5, r(.05, .1)), hsl((h + step * 2 + r(-20, 20) + 360) % 360, .95, .6), 1, waves));
-  Object.assign(state.opts, { seed: 1 + Math.floor(r(0, 1e6)), vignette: one([0, 0, .4, .7]), texture: one(['none', 'none', 'none', 'lines', 'grain']), round: one([0, .4, 1, 1, 1.6]), frost: one([-.8, 0, 0, .5]), bend: one([.4, 1, 1, 2]), tint: one(waves), tintAmount: one([0, 0, .15, .3]), halo: one([.5, 1, 2]), row: one(['glass', 'solid', 'outline', 'bar']), font: one(Object.keys(FONT_NAMES)), icons: one(['full', 'line', 'pixel']), ink: '#ffffff', symbol: one(['#ffffff', '#ffffff', hsl((h + step) % 360, .9, .82)]) });
-  document.querySelectorAll('#presets :checked').forEach(e => { e.checked = false; });
-  suggest(T().mix); state.light = {}; mode(one(SCENES)); state.look.light = LIGHT[state.bg]; fill(); darken(); thumbs();
+  const s = surprise(); turn++; Object.assign(state, { look: { ...s.look, light: lightOf(s.bg) }, bg: s.bg, opts: { ...s.opts, word: state.opts.word }, light: {}, marked: false });
+  suggest(T().mix); showStarts(); showBackground(); fill(); darken(); thumbs();
 });
 $('name').addEventListener('input', () => { state.named = true; nameHint(); });
 
-// each kind of background keeps its own brightness
+// each kind of background keeps its own brightness; a new one begins high and is darkened until the letters can be read
+const lightOf = bg => ({ waves: .8, photo: .9 }[bg] || 1);
 function mode(bg) {
-  const known = state.light[bg]; if (bg !== state.bg) { state.light[state.bg] = state.look.light; state.look.light = known ?? LIGHT[bg]; state.bg = bg; }
-  document.querySelector(`[name=bg][value=${bg}]`).checked = true; $('drawn').hidden = bg === 'photo'; $('photo').hidden = bg !== 'photo'; fill(); if (known) draw(); else darken(); }
-// about the most light each one takes with white letters
-const LIGHT = { gradient: .64, stars: .55, mountains: .51, retro: .54, shapes: .64, bokeh: .64, buttons: .8, photo: .9, waves: .8 };
-const SCENES = Object.keys(TEXT.en.scenes).filter(s => s !== 'photo');
-radios($('scenes'), 'bg', [...SCENES, 'photo'], 'waves', v => (v === 'photo' ? '<svg viewBox="0 0 160 66" aria-hidden="true"><path d="M52 50l19-22 12 13 9-9 17 18zM98 20a5 5 0 1 0 .1 0" fill="#674f63"/></svg>' : `<canvas width="160" height="66" data-scene="${v}" aria-hidden="true"></canvas>`) + `<span data-scene="${v}"></span>`);
+  const known = state.light[bg]; if (bg !== state.bg) { state.light[state.bg] = state.look.light; state.look.light = known ?? lightOf(bg); state.bg = bg; }
+  const r = document.querySelector(`[name=bg][value=${bg}]`); if (r) r.checked = true; $('drawn').hidden = bg === 'photo'; $('photo').hidden = bg !== 'photo'; fill(); if (known) draw(); else darken(); }
 $('scenes').addEventListener('change', e => mode(e.target.value));
 function crop() {
   const im = state.image; if (!im) return;
@@ -262,8 +278,7 @@ $('form').addEventListener('submit', async e => {
   busy = false; $('bar').hidden = true; $('get').disabled = false; if (dirty) run();
 });
 
-radios($('presets'), 'preset', PRESETS.map(p => p.name), 'Aurora', v => wavePicture(PRESETS.find(p => p.name === v)) + v);
-suggest('Aurora'); speak();
+suggest('Aurora'); speak(); settle();
 if (typeof CompressionStream === 'undefined' || !CanvasRenderingContext2D.prototype.roundRect) $('wait').textContent = T().old;
 else start().then(() => { $('wait').hidden = true; $('get').disabled = false; draw(); thumbs(); }).catch(x => { console.error(x); $('wait').textContent = T().failed; });
 })();

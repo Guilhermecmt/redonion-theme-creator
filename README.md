@@ -9,14 +9,21 @@ Make your own theme for the Miyoo Mini or Mini Plus, see it on the screen, and s
 ## Make your theme
 
 1. Open the [page](https://guilhermecmt.github.io/redonion-theme-creator/) in your browser.
-2. Change what you like, or press **Surprise me**. The buttons of the Miyoo on the page work, so you can look at the other screens.
+2. Pick one of the 38 ready-made themes, or press **Surprise me**. Then change what you like; **Undo** takes back each step. The buttons of the Miyoo on the page work, so you can look at the other screens.
 3. Press **Save the theme**. You get a `.zip`.
 
 What you can change:
 
-- **Background:** waves, gradient, stars, mountains, retro sunset, shapes, blurred lights, buttons, or your own photo (original, black and white, or two colors). Its colors, brightness, dark borders, TV lines or grain.
+- **Background:** 27 scenes, or your own photo (original, black and white, or two colors). Any scene takes any colors, and **Change the drawing** makes another one of the same kind.
+  - Nature: forest, northern lights, snowy peaks, hills, cherry blossom, beach, under the sea, volcano, outer space
+  - Adventure: Wild West, pyramids, castle, pirate ship
+  - Future and games: cyberpunk, retro sunset, code rain, circuit, falling blocks, maze, buttons
+  - Abstract: waves, gradient, facets, blurred lights, marble, contour map, hexagons
+  - Also brightness, dark borders, TV lines and grain
 - **Glass:** round or square corners, clear or frosted, how much it bends, its glow, its color, and how the selected line looks.
 - **Letters and symbols:** five fonts, their colors, three kinds of symbols for the home screen, and the word at the top.
+
+**Surprise me** does not mix at random: the colors turn together from a palette made for the scene, the highlight sits at the golden angle, and fonts, symbols and corners come in styles that match.
 
 If the text gets hard to read, the page tells you and can fix it.
 
@@ -37,11 +44,11 @@ If the text gets hard to read, the page tells you and can fix it.
 
 ## Em português
 
-Abra a [página](https://guilhermecmt.github.io/redonion-theme-creator/), que também está em português. Escolha o fundo, o vidro, as letras e os símbolos, ou aperte **Surpreenda-me**. Salve o tema e copie o `.zip` para a pasta `Themes` do cartão, sem descompactar. No Miyoo, abra Apps e depois Themes.
+Abra a [página](https://guilhermecmt.github.io/redonion-theme-creator/), que também está em português. Comece por um dos 38 temas prontos ou aperte **Surpreenda-me**, e depois mude o fundo, o vidro, as letras e os símbolos. Salve o tema e copie o `.zip` para a pasta `Themes` do cartão, sem descompactar. No Miyoo, abra Apps e depois Themes.
 
 ## Change the page
 
-The code is in `src`. `python build.py` joins everything in `index.html`, the page that GitHub Pages shows. The tests are in `teste` and use Chrome: `node teste/pagina.mjs novos`.
+The code is in `src`. `python build.py` joins everything in `index.html`, the page that GitHub Pages shows. The scenes are in `src/scenes.js` and the ready-made themes in `src/starts.js`; after changing them, run `node teste/miniaturas.mjs` for their small pictures. The tests are in `teste` and use Chrome: `node teste/pagina.mjs controles`.
 
 ## Credits and license
 

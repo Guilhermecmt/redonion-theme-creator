@@ -10,7 +10,7 @@ try {
         for (const [qual, pag] of [['velha', velha], ['nova', R + 'index.html']]) {
             const d = S + qual; mkdirSync(d, { recursive: true }); await n.cmd('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: d.replaceAll('/', '\\') });
             await n.cmd('Page.navigate', { url: 'file:///' + pag }); await dorme(400); await n.ate(`document.getElementById('wait')?.hidden && !document.getElementById('get').disabled`);
-            await n.js(`document.querySelector('[value=${p}]').click()`); await dorme(1200); await n.js(`document.getElementById('get').click()`); await n.ate(`document.getElementById('done').textContent.includes('MB')`, 60);
+            await n.js(`document.querySelector('[data-group=waves]')?.click();document.querySelector('[value=${p}]').click()`); await dorme(1200); await n.js(`(()=>{const e=document.getElementById('name');e.value='My ${p}';e.dispatchEvent(new Event('input',{bubbles:true}))})()`); await n.js(`document.getElementById('get').click()`); await n.ate(`document.getElementById('done').textContent.includes('MB')`, 60);
             const f = `${d}/My ${p}.zip`; for (let i = 0; i < 50 && !existsSync(f); i++) await dorme(100); await dorme(300); z[qual] = abre(f);
         }
         const dif = [...z.velha.keys()].filter(k => !z.nova.has(k) || !z.velha.get(k).equals(z.nova.get(k))), novo = [...z.nova.keys()].filter(k => !z.velha.has(k));

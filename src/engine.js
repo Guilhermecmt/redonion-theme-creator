@@ -384,116 +384,24 @@ function picture(p) { // p.photo: 640x480 RGBA bytes, already cropped
     return d;
 }
 
-// The other backgrounds use the same colours: the base and the four of the waves.
-function ramp(stops, k) {
-    const at = clamp01(k) * (stops.length - 1), i = Math.min(stops.length - 2, at | 0);
-    return mix(stops[i], stops[i + 1], at - i);
-}
-function wash(f) { // f(u, v): the colour of each point
-    const im = empty(W, H);
-    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) { const c = f((x + .5) / W, (y + .5) / H); im.d[i] = c[0]; im.d[i + 1] = c[1]; im.d[i + 2] = c[2]; im.d[i + 3] = 1; }
-    return im;
-}
-function lit(p, im) { // the soft lights that are also behind the waves
-    const glows = p.glows.map(g => ({ g, c: hex(g[4]) }));
-    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) for (const { g, c } of glows) {
-        const e = Math.exp(-((((x + .5) / W - g[0]) / g[2]) ** 2 + (((y + .5) / H - g[1]) / g[3]) ** 2)) * g[5];
-        for (let k = 0; k < 3; k++) im.d[i + k] = clamp01(im.d[i + k] + c[k] * e);
+/*SCENES*/
+// Large bright areas are held back so that white letters can be read over them. The order of light stays
+// (a sun is still lighter than its sky), and what loses light gains colour, or it would look grey.
+function eased(im) {
+    const n = W * H, g = new Float32Array(n);
+    for (let i = 0; i < n; i++) g[i] = lum(clamp01(im.d[i * 4]), clamp01(im.d[i * 4 + 1]), clamp01(im.d[i * 4 + 2]));
+    const near = blur(g, W, H, 1, 3);
+    for (let i = 0; i < n; i++) {
+        const l = Math.max(near[i], 1e-4), to = .2 * l ** .62; if (to >= l) continue;
+        const f = (to / l) ** (1 / 2.2), more = 1 + 1.5 * (1 - f), j = i * 4, grey = .3 * im.d[j] + .59 * im.d[j + 1] + .11 * im.d[j + 2];
+        for (let c = 0; c < 3; c++) im.d[j + c] = clamp01((grey + (im.d[j + c] - grey) * more) * f);
+        if (im.d[j] > im.d[j + 1] && im.d[j + 1] > im.d[j + 2]) im.d[j + 1] -= (im.d[j + 1] - im.d[j + 2]) * .5 * (1 - f); // a dark yellow looks green: go to orange
     }
     return im;
 }
-const layer = (im, draw, c, alpha = 1, s = 0) => { const m = mask(W, H, draw); return paint(im, s ? blurMask(m, s) : m, 0, 0, c, alpha); };
-function skyline(rnd, rough) { // the height of a mountain range, 0 to 1
-    let pts = [rnd(), rnd()], f = rough;
-    for (let n = 0; n < 8; n++, f *= .52) { const next = []; for (let i = 0; i < pts.length - 1; i++) next.push(pts[i], (pts[i] + pts[i + 1]) / 2 + (rnd() - .5) * f); next.push(pts[pts.length - 1]); pts = next; }
-    return x => { const a = x / W * (pts.length - 1), i = Math.min(pts.length - 2, a | 0); return pts[i] + (pts[i + 1] - pts[i]) * (a - i); };
-}
-
-const SCENERY = {
-    gradient(p, base, [a, b, c], rnd) {
-        const turn = (.15 + rnd() * .7) * Math.PI, dx = Math.cos(turn), dy = Math.sin(turn), far = (Math.abs(dx) + Math.abs(dy)) / 2;
-        return wash((u, v) => ramp([base, a, b, c], ((u - .5) * dx + (v - .5) * dy) / far / 2 + .5));
-    },
-    stars(p, base, [, b, c, e], rnd) {
-        const im = lit(p, wash((u, v) => base.map(q => q * (1.2 - .5 * v)))), some = [...Array(300)].map(() => [rnd() * W, rnd() * H, .5 + 1.2 * rnd() ** 3, .25 + .75 * rnd()]);
-        layer(im, k => some.forEach(([x, y, r, o]) => { k.globalAlpha = o; disc(k, x, y, r); }), WHITE);
-        const big = [...Array(9)].map(() => [rnd() * W, rnd() * H, 5 + 7 * rnd()]);
-        layer(im, k => big.forEach(([x, y, r]) => disc(k, x, y, r * .7)), e, .8, 4);
-        layer(im, k => big.forEach(([x, y, r]) => { stroke(k, 1.2, [[x - r, y], [x + r, y]]); stroke(k, 1.2, [[x, y - r], [x, y + r]]); disc(k, x, y, 2); }), WHITE, .95);
-        const x = W * (.62 + .25 * rnd()), y = H * (.3 + .4 * rnd()), r = 46 + 26 * rnd(), tilt = -.5 + rnd() * .9;
-        const ring = (k, from, to) => { k.lineWidth = r * .13; k.lineCap = 'butt'; k.beginPath(); k.ellipse(x, y, r * 1.75, r * .42, tilt, from, to); k.stroke(); };
-        layer(im, k => ring(k, Math.PI, 2 * Math.PI), c, .75);
-        layer(im, k => disc(k, x, y, r), b);
-        layer(im, k => { disc(k, x, y, r); k.globalCompositeOperation = 'destination-out'; k.filter = 'none'; disc(k, x - r * .35, y - r * .35, r * 1.02); }, base, .72);
-        return layer(im, k => ring(k, 0, Math.PI), c, .95);
-    },
-    mountains(p, base, [a, b, c, e], rnd) {
-        const im = wash((u, v) => ramp([mix(base, a, .25), a, b, c], v / .72)), x = W * (.2 + .6 * rnd()), y = H * (.24 + .16 * rnd());
-        layer(im, k => disc(k, x, y, 58), e, .55, 18); layer(im, k => disc(k, x, y, 40), mix(e, WHITE, .55), .95);
-        for (let i = 0; i < 4; i++) {
-            const h = skyline(rnd, 1.1 - .12 * i), top = .42 + .14 * i;
-            layer(im, k => { const pts = [[0, H]]; for (let q = 0; q <= W; q += 2) pts.push([q, H * (top + .24 * (1 - h(q)) - .06)]); pts.push([W, H]); poly(k, pts); }, mix(mix(b, a, .35 + .2 * i), base, .30 + .2 * i));
-        }
-        return im;
-    },
-    retro(p, base, [a, b, c, e], rnd) {
-        const line = Math.round(H * (.56 + .06 * rnd())), x = W * (.36 + .28 * rnd()), r = 128, im = wash((u, v) => (v * H < line ? ramp([base, mix(base, a, .75), b], v * H / line) : mix(base, a, .18 * (1 - (v * H - line) / (H - line)))));
-        const dots = [...Array(70)].map(() => [rnd() * W, rnd() * line * .6, .5 + rnd() * .8]);
-        layer(im, k => dots.forEach(d => disc(k, ...d)), WHITE, .7);
-        const sun = k => { k.save(); k.beginPath(); k.rect(0, 0, W, line); k.clip(); disc(k, x, line - 34, r); cut(k, () => { for (let i = 0; i < 7; i++) k.fillRect(0, line - 12 - 19 * i, W, 9 - 1.2 * i); }); k.restore(); };
-        layer(im, k => { k.beginPath(); k.rect(0, 0, W, line); k.clip(); disc(k, x, line - 34, r); }, b, .5, 20);
-        const m = mask(W, H, sun), low = { w: W, h: H, d: m.d.slice() };
-        for (let i = 0; i < low.d.length; i++) low.d[i] *= clamp01(((i / W | 0) - (line - 34 - r)) / (r + 34));
-        paint(paint(im, m, 0, 0, mix(c, WHITE, .15)), low, 0, 0, b);
-        const grid = k => {
-            k.beginPath(); k.rect(0, line, W, H - line); k.clip();
-            for (let i = -22; i <= 22; i++) stroke(k, 1.6, [[x + i * 13, line], [x + i * 110, H + 20]]);
-            for (let i = 0; i < 13; i++) stroke(k, 1.1 + i * .12, [[0, line + (H - line) * (i / 12) ** 2.1], [W, line + (H - line) * (i / 12) ** 2.1]]);
-        };
-        layer(im, grid, e, .7, 4); return layer(im, grid, mix(e, WHITE, .2), .85);
-    },
-    shapes(p, base, colours, rnd) {
-        const nx = 9, ny = 7, all = [base, ...colours], at = [], turn = rnd() * 6.28, k = context(W, H);
-        for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) at.push([(i - .5 + (rnd() - .5) * .75) * W / (nx - 1), (j - .5 + (rnd() - .5) * .75) * H / (ny - 1)]);
-        k.lineWidth = 1; k.lineJoin = 'round';
-        for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-            const q = j * (nx + 1) + i, four = [at[q], at[q + 1], at[q + nx + 2], at[q + nx + 1]], flip = rnd() < .5;
-            for (const t of flip ? [[0, 1, 2], [0, 2, 3]] : [[0, 1, 3], [1, 2, 3]]) {
-                const pts = t.map(n => four[n]), x = (pts[0][0] + pts[1][0] + pts[2][0]) / 3 / W - .5, y = (pts[0][1] + pts[1][1] + pts[2][1]) / 3 / H - .5;
-                k.fillStyle = k.strokeStyle = toHex(ramp(all, .5 + .62 * (x * Math.cos(turn) + y * Math.sin(turn)) + (rnd() - .5) * .22).map(v => v * (.72 + .36 * rnd()))); poly(k, pts); k.stroke();
-            }
-        }
-        return fromPixels(k.getImageData(0, 0, W, H));
-    },
-    bokeh(p, base, colours, rnd) {
-        const im = lit(p, wash((u, v) => base.map(q => q * (1.2 - .5 * v))));
-        for (const [n, small, large, s, o] of [[5, 46, 92, 9, .34], [5, 24, 52, 2.4, .42], [6, 8, 22, 1, .55]]) for (const c of colours) {
-            const some = [...Array(n)].map(() => [rnd() * W, rnd() * H, small + (large - small) * rnd(), .4 + .6 * rnd()]);
-            layer(im, k => some.forEach(([x, y, r, f]) => { k.globalAlpha = f * .75; disc(k, x, y, r); k.globalAlpha = f; k.lineWidth = 1.5; k.beginPath(); k.arc(x, y, r - 1, 0, 7); k.stroke(); }), c, o, s);
-        }
-        return im;
-    },
-    buttons(p, base, colours, rnd) {
-        const im = wash((u, v) => ramp([base, mix(base, colours[0], .45), mix(base, colours[1], .35)], (u + v) / 2)), turn = -.35 + rnd() * .7, dx = rnd() * 80, dy = rnd() * 80, start = rnd() * 6 | 0;
-        const draw = {
-            letter(k, l) { k.lineWidth = 4; k.beginPath(); k.arc(0, 0, 22, 0, 7); k.stroke(); k.font = font(27, 700, 'Rubik'); k.textAlign = 'center'; k.textBaseline = 'alphabetic'; k.fillText(l, 0, 9.6); },
-            pad(k) { box(k, -8, -25, 8, 25, 4); box(k, -25, -8, 25, 8, 4); cut(k, () => disc(k, 0, 0, 4)); },
-            pills(k) { box(k, -24, -5, -3, 5, 5); box(k, 3, -5, 24, 5, 5); }
-        };
-        const kinds = [['letter', 'A'], ['pad'], ['letter', 'B'], ['letter', 'X'], ['pills'], ['letter', 'Y']];
-        colours.forEach((c, n) => layer(im, k => {
-            k.translate(W / 2, H / 2); k.rotate(turn);
-            for (let j = -6; j <= 6; j++) for (let i = -7; i <= 7; i++) {
-                const q = ((i * 5 + j * 7 + start) % 24 + 24) % 24; if (q % 4 !== n) continue;
-                k.save(); k.translate(i * 82 + (j & 1) * 41 + dx - 40, j * 74 + dy - 40); k.rotate(-turn * .4); draw[kinds[q % 6][0]](k, kinds[q % 6][1]); k.restore();
-            }
-        }, c, .5));
-        return im;
-    }
-};
 function scenery(p) {
     const key = JSON.stringify([p.scene, p.seed, p.base, p.glows, p.ribbons.map(r => r[5])]);
-    if (scenery.key !== key) { scenery.im = SCENERY[p.scene](p, hex(p.base), p.ribbons.map(r => hex(r[5])), noise(p.seed * 7919 + 13)); scenery.key = key; }
+    if (scenery.key !== key) { scenery.im = SCENERY[p.scene](p, hex(p.base), p.ribbons.map(r => hex(r[5])), noise(p.seed * 7919 + 13)); scenery.im = eased(scenery.im); scenery.key = key; }
     const im = scenery.im, out = new Float32Array(W * H * 3), rnd = noise(7);
     for (let y = 0, i = 0, j = 0; y < H; y++) for (let x = 0; x < W; x++, i += 3, j += 4) {
         const u = (x + .5) / W, v = (y + .5) / H, f = p.light * (1 - .18 * clamp01(1 - u / .6) * clamp01(1.2 - Math.abs(v - .5))), n = rnd() - .5;
@@ -930,11 +838,12 @@ async function createEngine(files, setFont) {
         },
         // a small drawing of a background, for its button
         thumb(p, scene) {
-            const bg = ground({ ...DEFAULTS, ...p, photo: null, scene }), o = new Uint8ClampedArray(160 * 66 * 4);
+            const { key, im } = scenery, bg = ground({ ...DEFAULTS, ...p, photo: null, scene }), o = new Uint8ClampedArray(160 * 66 * 4);
             for (let y = 0, i = 0; y < 66; y++) for (let x = 0; x < 160; x++, i += 4) {
                 for (let c = 0; c < 3; c++) { let v = 0; for (let k = 0; k < 16; k++) v += bg[((130 + y * 4 + (k >> 2)) * W + x * 4 + (k & 3)) * 3 + c]; o[i + c] = v / 16 * 255; }
                 o[i + 3] = 255;
             }
+            Object.assign(scenery, { key, im }); // the theme on the screen is still ready
             return o;
         },
         screen: (name, sel) => bytes(SCREENS[name](theme, as, sel)),
