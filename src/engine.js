@@ -1,0 +1,702 @@
+// Draws a "liquid glass" theme for RedOnion / Onion (Miyoo Mini, 640x480).
+// The same pictures are used for the preview and for the downloaded theme.
+// Runs in a worker, or in the page when there is none. No network, no libraries.
+//
+// An image is {w, h, d}: d is RGBA from 0 to 1, colour not multiplied by alpha.
+// A mask is {w, h, d}: d is one number per pixel, 0 to 1.
+(function (root) {
+'use strict';
+
+const W = 640, H = 480;
+
+const FRAMES = 24;
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
+const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16) / 255);
+const lin = v => (v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4));
+const lum = (r, g, b) => .2126 * lin(r) + .7152 * lin(g) + .0722 * lin(b);
+const WHITE = [1, 1, 1], BLACK = [0, 0, 0];
+
+function makeCanvas(w, h) {
+    if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
+    const c = document.createElement('canvas'); c.width = w; c.height = h; return c;
+}
+const context = (w, h) => makeCanvas(w, h).getContext('2d', { willReadFrequently: true });
+
+// ---------- images ----------
+const empty = (w, h) => ({ w, h, d: new Float32Array(w * h * 4) });
+const copy = im => ({ w: im.w, h: im.h, d: im.d.slice() });
+
+// t over b, at (ox, oy); b is changed
+function over(b, t, ox = 0, oy = 0) {
+    const x0 = Math.max(0, -ox), y0 = Math.max(0, -oy), x1 = Math.min(t.w, b.w - ox), y1 = Math.min(t.h, b.h - oy);
+    const B = b.d, T = t.d;
+    for (let y = y0; y < y1; y++) {
+        let i = (y * t.w + x0) * 4, j = ((y + oy) * b.w + x0 + ox) * 4;
+        for (let x = x0; x < x1; x++, i += 4, j += 4) {
+            const a = T[i + 3];
+            if (a <= 0) continue;
+            const ab = B[j + 3] * (1 - a), o = a + ab;
+            B[j] = (T[i] * a + B[j] * ab) / o;
+            B[j + 1] = (T[i + 1] * a + B[j + 1] * ab) / o;
+            B[j + 2] = (T[i + 2] * a + B[j + 2] * ab) / o;
+            B[j + 3] = o;
+        }
+    }
+    return b;
+}
+
+// one colour through a mask, over im at (ox, oy)
+function paint(im, m, ox, oy, c = WHITE, alpha = 1) {
+    const x0 = Math.max(0, -ox), y0 = Math.max(0, -oy), x1 = Math.min(m.w, im.w - ox), y1 = Math.min(m.h, im.h - oy), D = im.d;
+    for (let y = y0; y < y1; y++) {
+        let i = y * m.w + x0, j = ((y + oy) * im.w + x0 + ox) * 4;
+        for (let x = x0; x < x1; x++, i++, j += 4) {
+            const a = clamp01(m.d[i] * alpha);
+            if (a <= 0) continue;
+            const ab = D[j + 3] * (1 - a), o = a + ab;
+            D[j] = (c[0] * a + D[j] * ab) / o;
+            D[j + 1] = (c[1] * a + D[j + 1] * ab) / o;
+            D[j + 2] = (c[2] * a + D[j + 2] * ab) / o;
+            D[j + 3] = o;
+        }
+    }
+    return im;
+}
+
+// gaussian blur, the edges repeated; n numbers per pixel
+function blur(src, w, h, n, s) {
+    if (s <= 0) return src;
+    const r = Math.max(1, Math.trunc(s * 2.6)), k = new Float32Array(2 * r + 1);
+    let sum = 0;
+    for (let i = -r; i <= r; i++) sum += k[i + r] = Math.exp(-i * i / (2 * s * s));
+    for (let i = 0; i < k.length; i++) k[i] /= sum;
+    const mid = new Float32Array(src.length), out = new Float32Array(src.length);
+    for (let i = -r; i <= r; i++) {
+        const f = k[i + r];
+        for (let y = 0; y < h; y++) {
+            const a = clamp(y + i, 0, h - 1) * w * n, b = y * w * n;
+            for (let x = 0; x < w * n; x++) mid[b + x] += f * src[a + x];
+        }
+    }
+    const line = new Float32Array(w + 2 * r);
+    for (let y = 0; y < h; y++)
+        for (let c = 0; c < n; c++) {
+            const at = y * w * n + c;
+            for (let x = 0; x < line.length; x++) line[x] = mid[at + clamp(x - r, 0, w - 1) * n];
+            for (let x = 0; x < w; x++) {
+                let v = 0;
+                for (let i = 0; i < k.length; i++) v += k[i] * line[x + i];
+                out[at + x * n] = v;
+            }
+        }
+    return out;
+}
+const blurMask = (m, s) => ({ w: m.w, h: m.h, d: blur(m.d, m.w, m.h, 1, s) });
+function pad(m, p) {
+    const o = { w: m.w + 2 * p, h: m.h + 2 * p, d: new Float32Array((m.w + 2 * p) * (m.h + 2 * p)) };
+    for (let y = 0; y < m.h; y++) o.d.set(m.d.subarray(y * m.w, (y + 1) * m.w), (y + p) * o.w + p);
+    return o;
+}
+
+// ---------- glass ----------
+// Distance to a rounded box (negative inside) and which way its edge faces.
+function shape(w, h, x, y, rw, rh, r) {
+    const d = new Float32Array(w * h), nx = new Float32Array(w * h), ny = new Float32Array(w * h);
+    for (let j = 0, i = 0; j < h; j++)
+        for (let k = 0; k < w; k++, i++) {
+            const qx = Math.abs(k + .5 - x - rw / 2) - (rw / 2 - r), qy = Math.abs(j + .5 - y - rh / 2) - (rh / 2 - r);
+            d[i] = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
+        }
+    for (let j = 0, i = 0; j < h; j++)
+        for (let k = 0; k < w; k++, i++) {
+            const gx = k === 0 ? d[i + 1] - d[i] : k === w - 1 ? d[i] - d[i - 1] : (d[i + 1] - d[i - 1]) / 2;
+            const gy = j === 0 ? d[i + w] - d[i] : j === h - 1 ? d[i] - d[i - w] : (d[i + w] - d[i - w]) / 2;
+            const l = Math.hypot(gx, gy) + 1e-6;
+            nx[i] = gx / l; ny[i] = gy / l;
+        }
+    return { w, h, d, nx, ny };
+}
+const inside = (s, i) => clamp01(.5 - s.d[i]);
+function rim(s, i) {
+    const light = -(s.nx[i] * .55 + s.ny[i] * .83), e = (s.d[i] + 1.1) / .85, ring = Math.exp(-e * e);
+    if (ring < 1e-6) return 0;
+    return ring * (.18 + .82 * Math.pow(clamp01(light), 1.6) + .5 * Math.pow(clamp01(-light), 2.2));
+}
+
+// Glass with the bent, blurred background already painted in it.
+// pos: where the picture is on the screen.
+function glass(t, w, h, box, r, o) {
+    const { band = 18, shift = 20, soft = 4, haze = .10, veil = 0, shine = 1, shadow = .45, halo = false, pos = [0, 0], alpha = 1 } = o;
+    const [x, y, rw, rh] = box, s = shape(w, h, x, y, rw, rh, r), n = w * h, im = empty(w, h), D = im.d;
+    const body = { w, h, d: new Float32Array(n) };
+    for (let i = 0; i < n; i++) body.d[i] = inside(s, i);
+    if (shadow) {
+        const down = { w, h, d: new Float32Array(n) };
+        for (let j = 0; j < h; j++) down.d.set(body.d.subarray(((j - 6 + h) % h) * w, ((j - 6 + h) % h) * w + w), j * w);
+        const m = blurMask(down, 8);
+        for (let i = 0; i < n; i++) m.d[i] *= shadow * (1 - body.d[i]);
+        paint(im, m, 0, 0, BLACK);
+    }
+    if (halo) {
+        const m = blurMask(body, 6);
+        for (let j = 0, i = 0; j < h; j++)
+            for (let k = 0; k < w; k++, i++) {
+                let e = clamp01(Math.min(k + .5, w - k - .5, j + .5, h - j - .5) / 9); e = e * e * (3 - 2 * e);
+                m.d[i] = clamp01(m.d[i] * 1.25) * (1 - body.d[i]) * e;
+            }
+        paint(im, m, 0, 0, t.accent);
+    }
+    const F = t.soft(soft), g = [0, 0, 0];
+    for (let j = 0, i = 0; j < h; j++)
+        for (let k = 0; k < w; k++, i++) {
+            const a = body.d[i] * alpha;
+            if (a <= 0) continue;
+            const d = s.d[i], nx = s.nx[i], ny = s.ny[i], q = 1 - clamp01(-d / band), bend = shift * q * q;
+            for (let c = 0; c < 3; c++) {
+                const f = bend * (1 + (c - 1) * .10);
+                const u = clamp(k + pos[0] - nx * f, 0, W - 1.001), v = clamp(j + pos[1] - ny * f, 0, H - 1.001);
+                const u0 = u | 0, v0 = v | 0, fu = u - u0, fv = v - v0, p = (v0 * W + u0) * 3 + c;
+                g[c] = F[p] * (1 - fu) * (1 - fv) + F[p + 3] * fu * (1 - fv) + F[p + W * 3] * (1 - fu) * fv + F[p + W * 3 + 3] * fu * fv;
+            }
+            const grey = (g[0] + g[1] + g[2]) / 3, down = clamp01((j + .5 - y) / rh);
+            const add = .10 * shine * Math.exp(-down * 5)
+                + .16 * shine * Math.exp(-clamp(-d, 0, 99) / 5) * clamp01(.35 + .65 * Math.abs(nx * .6 + ny * .8))
+                + rim(s, i) * .85 * shine;
+            const p = i * 4, ab = D[p + 3] * (1 - a), out = a + ab;
+            for (let c = 0; c < 3; c++) {
+                const v = clamp01(clamp01(grey + (g[c] - grey) * 1.35) * (1 - veil) * (1 - haze) + haze + add);
+                D[p + c] = (v * a + D[p + c] * ab) / out;
+            }
+            D[p + 3] = out;
+        }
+    return im;
+}
+
+// Glass made only of transparency, for what moves over the background.
+function clear(w, h, box, r, o = {}) {
+    const { body = .07, top = .10, edge = .10, veil = .22, border = 1, tint = BLACK } = o;
+    const [x, y, rw, rh] = box, s = shape(w, h, x, y, rw, rh, r), im = empty(w, h);
+    const a = { w, h, d: new Float32Array(w * h) }, b = { w, h, d: new Float32Array(w * h) };
+    for (let j = 0, i = 0; j < h; j++)
+        for (let k = 0; k < w; k++, i++) {
+            const m = inside(s, i);
+            if (!m) continue;
+            a.d[i] = m * veil;
+            b.d[i] = m * clamp01(body + top * Math.exp(-clamp01((j + .5 - y) / rh) * 5) + edge * Math.exp(-clamp(-s.d[i], 0, 99) / 5) + rim(s, i) * .85 * border);
+        }
+    return paint(paint(im, a, 0, 0, tint), b, 0, 0, WHITE);
+}
+function rimMask(s, f) {
+    const m = { w: s.w, h: s.h, d: new Float32Array(s.w * s.h) };
+    for (let i = 0; i < m.d.length; i++) m.d[i] = rim(s, i) * f * inside(s, i);
+    return m;
+}
+function fillMask(s, f = 1) {
+    const m = { w: s.w, h: s.h, d: new Float32Array(s.w * s.h) };
+    for (let i = 0; i < m.d.length; i++) m.d[i] = inside(s, i) * f;
+    return m;
+}
+
+// ---------- drawings ----------
+function mask(w, h, draw) {
+    const c = context(w, h); c.fillStyle = c.strokeStyle = '#fff'; c.lineJoin = c.lineCap = 'round'; draw(c);
+    const p = c.getImageData(0, 0, w, h).data, m = { w, h, d: new Float32Array(w * h) };
+    for (let i = 0; i < m.d.length; i++) m.d[i] = p[i * 4 + 3] / 255;
+    return m;
+}
+const disc = (c, x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); };
+const box = (c, x0, y0, x1, y1, r) => { c.beginPath(); c.roundRect(x0, y0, x1 - x0, y1 - y0, r); c.fill(); };
+const poly = (c, pts) => { c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath(); c.fill(); };
+const stroke = (c, w, pts) => { c.lineWidth = w; c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.stroke(); };
+const cut = (c, f) => { c.globalCompositeOperation = 'destination-out'; f(); c.globalCompositeOperation = 'source-over'; };
+
+const GLYPHS = {
+    star(c) {
+        const p = Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 20 : 44; return [50 + r * Math.sin(i * Math.PI / 5), 53 - r * Math.cos(i * Math.PI / 5)]; });
+        poly(c, p); c.lineWidth = 7; c.stroke();
+    },
+    game(c) { box(c, 4, 26, 96, 78, 25); cut(c, () => { box(c, 20, 48, 42, 55, 2); box(c, 27.5, 40.5, 34.5, 62.5, 2); disc(c, 74, 44, 5.2); disc(c, 63, 54, 5.2); }); },
+    grid(c) { for (const a of [10, 54]) for (const b of [10, 54]) box(c, a, b, a + 36, b + 36, 10); },
+    gear(c) {
+        for (let i = 0; i < 8; i++) {
+            const a = i * Math.PI / 4, k = Math.cos(a), s = Math.sin(a);
+            poly(c, [[28, -9], [46, -7], [46, 7], [28, 9]].map(([x, y]) => [50 + x * k - y * s, 50 + x * s + y * k]));
+        }
+        disc(c, 50, 50, 34); cut(c, () => disc(c, 50, 50, 14));
+    },
+    clock(c) { disc(c, 50, 50, 44); cut(c, () => stroke(c, 8, [[50, 24], [50, 51], [67, 62]])); },
+    arcade(c) { disc(c, 50, 20, 17); box(c, 45, 30, 55, 66, 4); box(c, 10, 62, 90, 90, 13); cut(c, () => { disc(c, 74, 76, 6); disc(c, 58, 76, 6); }); },
+    power(c) { c.lineCap = 'butt'; c.lineWidth = 9; c.beginPath(); c.arc(50, 52, 29.5, 306 * Math.PI / 180, 234 * Math.PI / 180); c.stroke(); c.lineCap = 'round'; stroke(c, 9, [[50, 12], [50, 48]]); },
+    disk(c) {
+        box(c, 12, 12, 88, 88, 12); cut(c, () => box(c, 30, 12, 68, 38, 4)); box(c, 54, 17, 62, 33, 2);
+        cut(c, () => box(c, 26, 52, 74, 88, 5)); box(c, 34, 60, 66, 66, 2); box(c, 34, 72, 66, 78, 2);
+    },
+    photo(c) { box(c, 8, 16, 92, 84, 13); cut(c, () => box(c, 16, 24, 84, 76, 7)); disc(c, 34, 41, 8); poly(c, [[20, 72], [42, 50], [54, 61], [66, 46], [81, 72]]); },
+    sun(c) { disc(c, 50, 50, 20); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, x = Math.cos(a), y = Math.sin(a); stroke(c, 8, [[50 + 31 * x, 50 + 31 * y], [50 + 41 * x, 50 + 41 * y]]); } },
+    bolt(c) { poly(c, [[58, 4], [20, 56], [46, 56], [40, 96], [80, 42], [54, 42]]); }
+};
+const glyph = (name, size) => mask(size, size, c => { c.scale(size / 100, size / 100); GLYPHS[name](c); });
+
+function shadowed(im, m, x, y, c = WHITE, alpha = 1, s = 3, strength = .45) {
+    paint(im, blurMask(pad(m, 12), s), x - 12, y - 10, BLACK, strength * alpha);
+    return paint(im, m, x, y, c, alpha);
+}
+
+function reduced(m) {
+    const o = { w: m.w / 4, h: m.h / 4, d: new Float32Array(m.w * m.h / 16) };
+    for (let y = 0, i = 0; y < m.h; y++) for (let x = 0; x < m.w; x++, i++) o.d[(y >> 2) * o.w + (x >> 2)] += m.d[i] / 16;
+    return o;
+}
+const ruler = () => ruler.c || (ruler.c = context(8, 8));
+const font = (size, weight) => weight + ' ' + size + 'px Rubik';
+function textWidth(t, size, weight) { const c = ruler(); c.font = font(size, weight); return c.measureText(t).width; }
+// anchor: 'l', 'm' or 'r'; y is the middle of the line
+function text(im, x, y, t, size, weight, o = {}) {
+    const { color = WHITE, anchor = 'l', alpha = 1, slant = false, shadow = true } = o;
+    const wide = textWidth(t, size, weight), left = anchor === 'm' ? x - wide / 2 : anchor === 'r' ? x - wide : x;
+    const x0 = Math.floor(left - size), y0 = Math.floor(y - size), w = Math.ceil(wide + 2 * size) + 1, h = Math.ceil(2 * size) + 1;
+    // drawn 4 times larger, then reduced: browsers thicken small white letters
+    const m = reduced(mask(w * 4, h * 4, c => {
+        c.scale(4, 4);
+        if (slant) c.transform(1, 0, -.19, 1, .19 * (y - y0), 0);
+        c.font = font(size, weight); c.textBaseline = 'alphabetic';
+        c.fillText(t, left - x0, y - y0 + (.935 - .25) / 2 * size); // Rubik's ascent and descent
+    }));
+    if (shadow) paint(im, m, x0, y0 + 1, BLACK, .35 * alpha);
+    return paint(im, m, x0, y0, color, alpha);
+}
+
+// ---------- background ----------
+function noise(seed) { // the same speckle every time: it keeps the gradients from banding
+    let a = seed;
+    return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function waves(p) {
+    const out = new Float32Array(W * H * 3), base = hex(p.base), rnd = noise(7), px = [0, 0, 0];
+    const glows = p.glows.map(g => ({ g, c: hex(g[4]) }));
+    const ribbons = p.ribbons.map(q => {
+        const [y0, amp, fr, ph, wide, col, f] = q, c = hex(col), yc = new Float64Array(W);
+        for (let x = 0; x < W; x++) { const u = (x + .5) / W; yc[x] = y0 + amp * Math.sin(2 * Math.PI * fr * u + ph) + .035 * Math.sin(2 * Math.PI * 2.3 * fr * u + ph * 1.7); }
+        return { wide, c, f, yc };
+    });
+    for (let y = 0, i = 0; y < H; y++) {
+        const v = (y + .5) / H;
+        for (let x = 0; x < W; x++, i += 3) {
+            const u = (x + .5) / W;
+            for (let c = 0; c < 3; c++) px[c] = base[c] * (1.15 - .5 * v);
+            for (const { g, c: k } of glows) {
+                const e = Math.exp(-(((u - g[0]) / g[2]) ** 2 + ((v - g[1]) / g[3]) ** 2)) * g[5];
+                for (let c = 0; c < 3; c++) px[c] += k[c] * e;
+            }
+            for (const r of ribbons) {
+                const t = (v - r.yc[x]) / r.wide, l = (v - r.yc[x]) * H / 1.1;
+                const fill = t > 0 ? Math.exp(-t * 2.4) * clamp01(t * r.wide * H) * r.f : 0, line = l > -6 && l < 6 ? Math.exp(-l * l) * r.f * .8 : 0;
+                for (let c = 0; c < 3; c++) px[c] += r.c[c] * fill + (r.c[c] * .6 + .4) * line;
+            }
+            // a little calmer on the left and on the right, where the text is
+            const f = (p.light - .16 * clamp01(1 - u / .6) * clamp01(1.2 - Math.abs(v - .5))) * (1 - .30 * clamp01((u - .45) / .4) * clamp01((v - .15) / .5));
+            const n = rnd() - .5;
+            for (let c = 0; c < 3; c++) out[i + c] = clamp(Math.round(clamp01((1 - Math.exp(-px[c] * 1.25)) * f) * 255 + n), 0, 255) / 255;
+        }
+    }
+    return out;
+}
+function picture(p) { // p.photo: 640x480 RGBA bytes, already cropped
+    let d = new Float32Array(W * H * 3);
+    for (let i = 0, j = 0; i < W * H * 4; i += 4) for (let c = 0; c < 3; c++) d[j++] = p.photo[i + c] / 255;
+    d = blur(d, W, H, 3, p.blur || 0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.round(clamp01(d[i] * p.light) * 255) / 255;
+    return d;
+}
+
+// ---------- the theme ----------
+function Theme(p, assets) {
+    const t = this, made = new Map(), softened = new Map();
+    t.p = p;
+    t.bg = p.photo ? picture(p) : waves(p);
+    t.accent = hex(p.accent);
+    // white symbols sit on this one: a light accent is made darker for them
+    t.solid = t.accent.slice();
+    while (1.05 / (lum(...t.solid) + .05) < 2.5) t.solid = t.solid.map(v => v * .96);
+    t.soft = s => { if (!softened.has(s)) softened.set(s, blur(t.bg, W, H, 3, s)); return softened.get(s); };
+    t.img = name => { if (!made.has(name)) made.set(name, PICTURES[name](t, assets)); return made.get(name); };
+    t.once = name => made.get(name) || PICTURES[name](t, assets); // not kept: for the whole theme
+}
+Theme.prototype.part = function (y0, y1, x0 = 0, x1 = W, f = 1) {
+    const im = empty(x1 - x0, y1 - y0);
+    for (let y = y0, i = 0; y < y1; y++) for (let x = x0; x < x1; x++, i += 4) {
+        const p = (y * W + x) * 3; for (let c = 0; c < 3; c++) im.d[i + c] = this.bg[p + c] * f; im.d[i + 3] = 1;
+    }
+    return im;
+};
+
+function wordmark(t, im, x, y, size) {
+    y += .6; text(im, x, y, 'Red', size, 700, { color: t.accent });
+    return text(im, x + textWidth('Red', size, 700), y, 'Onion', size, 700);
+}
+function button(t, letter, main, size = 18, side = 32) {
+    const im = paint(empty(side, side), mask(side, side, c => disc(c, side / 2, side / 2, side / 2 - 1)), 0, 0, main ? t.solid : WHITE, main ? 1 : .26);
+    paint(im, rimMask(shape(side, side, 1, 1, side - 2, side - 2, side / 2 - 1), .7), 0, 0);
+    return text(im, side / 2, side / 2 - .1, letter, size, 700, { anchor: 'm', shadow: false });
+}
+
+const PICTURES = {};
+const add = (name, f) => { PICTURES[name] = f; };
+
+// kept upside down: the menu wants it so
+add('background', t => { const o = empty(W, H), n = W * H; for (let i = 0; i < n; i++) { const p = (n - 1 - i) * 3; for (let c = 0; c < 3; c++) o.d[i * 4 + c] = t.bg[p + c]; o.d[i * 4 + 3] = 1; } return o; });
+add('bg-title', t => over(t.part(0, 60), glass(t, W, 60, [490, 9, 142, 42], 21, { band: 13, shift: 14, soft: 4, haze: .09, veil: .18, shadow: .25 })));
+add('tips-bar-bg', t => glass(t, W, 60, [8, 6, 624, 48], 24, { band: 15, shift: 17, soft: 5, haze: .08, veil: .28, shadow: .25, pos: [0, 420] }));
+add('miyoo-topbar', t => wordmark(t, empty(148, 42), 1, 21, 25));
+
+// main menu: each card has the piece of background that is behind it
+for (const [name, g, i] of [['favorite', 'star', 0], ['game', 'game', 1], ['app', 'grid', 2], ['setting', 'gear', 3], ['recent', 'clock', 0], ['retroarch', 'arcade', 2]]) {
+    const pos = [10 + 155 * i, 66];
+    add('ic-' + name + '-f', t => shadowed(glass(t, 156, 328, [5, 14, 146, 262], 32, { band: 24, shift: 27, soft: 1.6, haze: .15, shine: 1.25, shadow: .55, halo: true, pos }), glyph(g, 92), 32, 64));
+    add('ic-' + name + '-n', t => shadowed(glass(t, 156, 328, [11, 28, 134, 238], 28, { band: 20, shift: 21, soft: 5, haze: .06, veil: .26, shine: .75, shadow: .35, pos }), glyph(g, 78), 39, 75, WHITE, .74));
+}
+add('dot-a', () => paint(empty(24, 14), mask(24, 14, c => disc(c, 12, 7, 5)), 0, 0));
+add('dot-n', () => paint(empty(24, 14), mask(24, 14, c => disc(c, 12, 7, 3.5)), 0, 0, WHITE, .42));
+add('progress-dot', t => paint(empty(8, 8), mask(8, 8, c => disc(c, 4, 4, 4)), 0, 0, t.accent));
+
+// lists
+const ROW = { body: .10, edge: .14, veil: .24, border: 1.25 };
+add('bg-list-s', () => clear(W, 60, [8, 4, 624, 52], 20, ROW));
+add('bg-list-l', () => clear(W, 90, [8, 4, 624, 82], 24, ROW));
+for (let n = 7; n <= 20; n++) { const h = Math.floor(360 / n); add('bg-list-s_' + n, () => clear(W, h, [8, 1, 624, h - 2], Math.min(20, (h - 2) / 2 - .5), ROW)); }
+add('preview-bg', t => over(t.part(60, 420, 384), glass(t, 256, 360, [0, 6, 250, 348], 26, { band: 20, shift: 22, soft: 5, haze: .08, veil: .16, shadow: .45, pos: [384, 60] })));
+add('div-line-h', () => empty(W, 4));
+add('div-line-v-01', () => empty(4, 360));
+add('thumb-default', () => shadowed(clear(212, 304, [4, 4, 204, 296], 24, { veil: .30 }), glyph('photo', 92), 60, 106, WHITE, .70));
+add('Empty', () => text(empty(208, 62), 104, 31, 'Empty', 34, 500, { anchor: 'm', alpha: .75 }));
+add('ic-favorite-mark', t => {
+    const s = glyph('star', 24), o = blurMask(pad(s, 4), 1.1);
+    for (let i = 0; i < o.d.length; i++) o.d[i] = clamp01(o.d[i] * 3);
+    return paint(paint(empty(34, 39), o, 1, 3), s, 5, 7, t.accent);
+});
+add('num-bg', () => paint(empty(44, 24), mask(44, 24, c => box(c, 0, 0, 44, 24, 12)), 0, 0, WHITE, .95));
+add('list-num', () => { const a = empty(90, 14); for (let i = 0; i < 10; i++) text(a, 9 * i + 4.5, 7, String(i), 13, 700, { color: hex('#2a1650'), anchor: 'm', shadow: false }); return a; });
+
+// console and app grids
+add('bg-game-item-n', () => empty(154, 170));
+add('bg-game-item-f', () => clear(154, 170, [4, 4, 146, 160], 26, { body: .12, veil: .20 }));
+add('bg-ra-list-item', () => clear(214, 120, [4, 4, 204, 110], 24, { body: .12, veil: .20 }));
+add('bg-button-f', () => clear(232, 68, [4, 6, 224, 56], 28, { body: .14, veil: .10 }));
+
+// over the screen: almost opaque, so that the text behind does not show
+for (let n = 1; n <= 6; n++)
+    add('bg-pop-menu-' + n, t => glass(t, 385, 60 * n + 10, [6, 1, 372, 60 * n + 2], 26, { band: 18, shift: 22, soft: 14, haze: .07, veil: .30, shine: .9, shadow: .5, alpha: .97 }));
+add('bg-list-popup-s', () => clear(385, 60, [13, 6, 358, 49], 20, { body: .12, veil: 0 }));
+add('pop-bg', t => glass(t, W, 330, [24, 1, 592, 300], 34, { band: 24, shift: 28, soft: 14, haze: .07, veil: .34, shine: .9, shadow: .5, pos: [0, 75], alpha: .97 }));
+
+// Tweaks: its tiles, and the box of the dialogs (a third of it is a corner, the middle is repeated)
+add('extra/tweaks-tile-n', () => clear(196, 160, [1, 1, 194, 158], 24, { body: .09, veil: .24 }));
+add('extra/tweaks-tile-f', t => clear(196, 160, [1, 1, 194, 158], 24, { body: .10, top: .14, edge: .16, veil: .62, border: 1.3, tint: t.solid.map(v => v * .8) }));
+add('extra/dialog-panel', t => {
+    const s = shape(72, 72, .5, .5, 71, 71, 22), im = empty(72, 72); let mean = [0, 0, 0];
+    for (let i = 0; i < t.bg.length; i++) mean[i % 3] += t.bg[i];
+    mean = mean.map(v => v / (W * H) * .62 + .035);
+    while (1.05 / (lum(...mean) + .05) < 7) mean = mean.map(v => v * .95);
+    for (let i = 0; i < 72 * 72; i++) {
+        const a = inside(s, i); if (!a) continue;
+        const v = (s.d[i] > -20 ? .10 * Math.exp(-clamp(-s.d[i], 0, 99) / 4) : 0) + rim(s, i) * .75;
+        for (let c = 0; c < 3; c++) im.d[i * 4 + c] = clamp01(mean[c] + v); im.d[i * 4 + 3] = a;
+    }
+    return im;
+});
+
+// search keyboard (what is behind the keys is black, painted by the menu)
+for (const [n, wide] of [['01', 52], ['02', 112]]) {
+    const key = t => glass(t, wide, 52, [1, 1, wide - 2, 50], 14, { band: 10, shift: 10, soft: 14, haze: .10, veil: .35, shine: .8, shadow: 0, pos: [300, 215] });
+    add('bg-btn-' + n + '-n', key);
+    add('bg-btn-' + n + '-f', t => {
+        const s = shape(wide, 52, 1, 1, wide - 2, 50, 14), l = { w: wide, h: 52, d: new Float32Array(wide * 52) };
+        for (let i = 0; i < l.d.length; i++) l.d[i] = (rim(s, i) * .9 + .16 * Math.exp(-(Math.floor(i / wide) + .5) / 14)) * inside(s, i);
+        return paint(paint(key(t), fillMask(s, .88), 0, 0, t.solid), l, 0, 0);
+    });
+}
+add('input', t => glass(t, 592, 52, [0, 1, 592, 50], 18, { band: 12, shift: 14, soft: 8, haze: .08, veil: .45, shadow: 0, pos: [24, 64] }));
+
+// buttons
+add('icon-A-54', t => button(t, 'A', true));
+add('icon-B-54', t => button(t, 'B', false));
+add('icon-SELECT-54', t => button(t, 'SEL', false, 12));
+add('extra/icon-X-54', t => button(t, 'X', false));
+add('header-badge', t => { const s = shape(32, 32, 0, 0, 32, 32, 10), l = { w: 32, h: 32, d: new Float32Array(1024) }; for (let i = 0; i < 1024; i++) l.d[i] = rim(s, i) * .8; return paint(paint(empty(32, 32), fillMask(s), 0, 0, t.solid), l, 0, 0); });
+
+// battery and Wi-Fi
+function battery(level, color = WHITE, charging = false) {
+    const im = paint(empty(88, 48), mask(88, 48, c => {
+        c.lineWidth = 1.7; c.beginPath(); c.roundRect(1.85, 16.85, 24.3, 14.3, 4.15); c.stroke(); box(c, 28.2, 21, 30.4, 27, 1);
+        if (level) box(c, 4, 19, 4 + 20 * level, 29, 2.4);
+    }), 0, 0, color);
+    if (charging) { paint(im, blurMask(pad(glyph('bolt', 20), 4), .9), 0, 10, hex('#1a1030')); paint(im, glyph('bolt', 18), 5, 15, hex('#ffe27a')); }
+    return im;
+}
+for (const [n, v, low] of [['0%', 0, 1], ['20%', .18, 1], ['50%', .45, 0], ['80%', .72, 0], ['full', 1, 0]]) add('power-' + n + '-icon', t => battery(v, low ? t.accent : WHITE));
+add('ic-power-charge-100%', () => battery(1, hex('#7ef0a0'), true));
+for (let n = 1; n <= 4; n++)
+    add('icon-wifi-signal-0' + n, () => {
+        const part = on => mask(46, 46, c => {
+            c.lineCap = 'butt'; c.lineWidth = 3.3;
+            [6.5, 13, 19.5].forEach((r, i) => { if ((i < n - 1) === on) { c.beginPath(); c.arc(23, 34, r - 1.65, 226 * Math.PI / 180, 314 * Math.PI / 180); c.stroke(); } });
+            if (on) disc(c, 23, 33.5, 3);
+        });
+        return paint(paint(empty(46, 46), part(false), 0, 0, WHITE, .25), part(true), 0, 0);
+    });
+
+// switches, brightness
+for (const on of [false, true])
+    add('extra/toggle-' + (on ? 'on' : 'off'), () => shadowed(clear(68, 48, [3, 8, 62, 32], 16, { body: .10, veil: on ? .95 : .35, tint: on ? hex('#2fc46a') : BLACK }), mask(26, 26, c => disc(c, 13, 13, 13)), on ? 36 : 6, 11, WHITE, on ? 1 : .8, 2));
+for (let i = 0; i <= 10; i++)
+    add('extra/lum' + i, t => {
+        const a = clear(40, 369, [6, 4, 28, 316], 14, { body: .16, veil: .55 }), tall = 30 * i;
+        if (i) paint(a, mask(40, 369, c => box(c, 12, 312 - tall, 28, 312, 8)), 0, 0, t.accent);
+        shadowed(a, mask(22, 22, c => disc(c, 11, 11, 11)), 9, clamp(312 - tall - 11, 6, 296), WHITE, 1, 2);
+        paint(a, mask(40, 40, c => disc(c, 20, 19, 15)), 0, 328, BLACK, .5);
+        return paint(a, glyph('sun', 24), 8, 335);
+    });
+
+// GameSwitcher
+add('extra/gs-top-bar', t => wordmark(t, over(t.part(0, 40), glass(t, W, 40, [6, 3, 628, 34], 17, { band: 12, shift: 13, soft: 4, haze: .09, veil: .22, shadow: 0 })), 20, 20, 21));
+for (const alt of [false, true])
+    add('extra/gs-bottom-bar' + (alt ? '-alt' : ''), (t, as) => {
+        const a = over(t.part(440, 480), glass(t, W, 40, [6, 3, 628, 34], 17, { band: 12, shift: 13, soft: 5, haze: .08, veil: .26, shadow: 0, pos: [0, 440] }));
+        const pill = (x, s, w) => { paint(a, mask(w, 20, c => box(c, 0, 0, w, 20, 10)), x, 10, WHITE, .26); text(a, x + w / 2, 20.5, s, 11, 700, { anchor: 'm', shadow: false }); return x + w + 5; };
+        const round = (x, l, main) => { over(a, button(t, l, main, 14, 24), x, 8); return x + 29; };
+        const word = (x, s) => text(a, x, 20, s, 17, 500, { slant: true });
+        const right = x => { x = pill(x, 'SELECT', 56); paint(a, as.gs.time, x, 0); x = pill(x + 36, 'START', 50); paint(a, as.gs.home, x, 0); };
+        const middle = x => { x = round(x, 'Y', false); paint(a, as.gs.screen, x, 0); x = round(x + 36, 'X', false); paint(a, as.gs.bin, x, 0); };
+        if (!alt) { let x = round(16, 'A', true); word(x, 'Resume'); x = round(x + 78, 'B', false); word(x, 'Exit'); middle(322); right(448); }
+        else { right(18); middle(262); word(round(448, 'B', false), 'Exit'); word(round(526, 'A', true), 'Resume'); }
+        return a;
+    });
+
+// full screens
+function lens(t, im, cx, cy, g, r = 62) {
+    over(im, glass(t, W, H, [cx - r, cy - r, 2 * r, 2 * r], r, { band: 22, shift: 26, soft: 2.5, haze: .12, veil: .10, shine: 1.15, shadow: .5 }));
+    return shadowed(im, glyph(g, 60), cx - 30, cy - 30);
+}
+for (const [name, label, gs] of [['Screen_Off', 'Shutting down...', ['power']], ['Screen_Off_Save', 'Saving progress...', ['disk', 'power']], ['splash-saving', 'Saving progress...', ['disk']]])
+    add('extra/' + name, t => { const a = t.part(0, H, 0, W, .8); gs.forEach((g, i) => lens(t, a, gs.length === 1 ? 320 : 235 + 170 * i, 215, g)); return text(a, 320, 335, label, 26, 500, { anchor: 'm' }); });
+add('extra/bootScreen', (t, as) => {
+    const a = over(t.part(0, H, 0, W, .8), glass(t, W, H, [170, 82, 300, 300], 58, { band: 34, shift: 40, soft: 2.5, haze: .10, veil: .30, shine: 1.2, shadow: .5 }));
+    const l = empty(260, 260);
+    for (let i = 0; i < 260 * 260; i++) { const w = as.logo.d[i * 4]; for (let c = 0; c < 3; c++) l.d[i * 4 + c] = t.accent[c] * (1 - w) + w; l.d[i * 4 + 3] = as.logo.d[i * 4 + 1]; }
+    return over(a, l, 190, 102);
+});
+const chargeBase = t => t.charge || (t.charge = over(over(t.part(0, H, 0, W, .55), glass(t, W, H, [200, 175, 226, 124], 38, { band: 26, shift: 32, soft: 2.5, haze: .10, veil: .35, shine: 1.2, shadow: .5 })),
+    glass(t, W, H, [434, 213, 16, 48], 8, { band: 6, shift: 8, soft: 2.5, haze: .25, shine: 1.1, shadow: 0 })));
+for (let n = 0; n < FRAMES; n++)
+    add('extra/chargingState' + n, t => {
+        const wide = 30 + 168 * (n / 23), q = n / 23 * 2, honey = hex('#ffb43d'), green = hex('#39d17c');
+        const c = [0, 1, 2].map(i => (q < 1 ? t.accent[i] * (1 - q) + honey[i] * q : honey[i] * (2 - q) + green[i] * (q - 1)));
+        const a = copy(chargeBase(t)), w = Math.ceil(wide) + 4, s = shape(w, 100, 2, 2, wide, 96, wide > 52 ? 26 : wide / 2), f = empty(w, 100);
+        for (let i = 0; i < w * 100; i++) {
+            const m = inside(s, i); if (!m) continue;
+            const k = .78 + .30 * Math.exp(-clamp01((Math.floor(i / w) + .5 - 2) / 96) * 3);
+            for (let j = 0; j < 3; j++) f.d[i * 4 + j] = clamp01(c[j] * k); f.d[i * 4 + 3] = m * .92;
+        }
+        over(a, f, 212, 187); paint(a, rimMask(s, .6), 212, 187);
+        return shadowed(a, glyph('bolt', 58), 284, 208);
+    });
+
+// ---------- readability: white text on this theme ----------
+function contrast(t) {
+    const worst = (im, x0, y0, x1, y1, col) => {
+        const L = lum(...col), v = [];
+        for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) { const i = (y * im.w + x) * 4, a = im.d[i + 3], l = lum(im.d[i] * a, im.d[i + 1] * a, im.d[i + 2] * a); v.push((Math.max(l, L) + .05) / (Math.min(l, L) + .05)); }
+        v.sort((a, b) => a - b); return v[Math.floor(v.length * .02)];
+    };
+    const bg = t.part(0, H), sel = copy(bg), foot = over(copy(bg), t.img('tips-bar-bg'), 0, 420), r = [];
+    for (let i = 0; i < 6; i++) over(sel, t.img('bg-list-s'), 0, 60 + 60 * i);
+    for (let i = 0; i < 6; i++) { r.push(worst(bg, 24, 70 + 60 * i, 380, 112 + 60 * i, WHITE), worst(sel, 24, 70 + 60 * i, 380, 112 + 60 * i, WHITE), worst(bg, 400, 70 + 60 * i, 600, 112 + 60 * i, hex('#E4DFF0'))); }
+    r.push(worst(foot, 60, 438, 600, 464, WHITE), worst(t.img('pop-bg'), 56, 15, 536, 225, WHITE));
+    return Math.min(...r);
+}
+
+// ---------- preview: the menu, laid out as Open MainUI does ----------
+const TITLES = ['Paper Planes', 'Crystal Caves', 'Deep Ocean', 'Iron Valley', 'Lantern Bay', 'Moon Garden'];
+const SETTINGS = [['icon-Shutdown', 'Shutdown', ''], ['icon-brightness-48', 'Brightness', '07/10'], ['icon-setting-wifi', 'Wi-Fi', 'Home'], ['sound-icon', 'Menu sound', '00/20'], ['icon-sleep-48', 'Sleep timer', '5 min'], ['icon-device-info-48', 'About', '']];
+const TILES = [['look', 'Look', 'Colors, style, icons'], ['home', 'Home', 'Consoles, apps'], ['play', 'Games', 'Lists, covers, saves'], ['buttons', 'Buttons', 'MENU, X, Y'], ['screen', 'Screen', 'Blue light, bar'], ['system', 'System', 'Network, battery']];
+const COVERS = [['#ff8a3d', '#6a1b9a'], ['#23d5ab', '#1b3a8a'], ['#b8f07c', '#0b6e4f'], ['#ffd76a', '#c2183f'], ['#ff6a88', '#3a1c71'], ['#7ad7ff', '#26348b']];
+
+function frame(t, title, badge, hints, count, as) {
+    const im = t.part(0, H); over(im, t.img('bg-title'));
+    if (title === null) over(im, t.img('miyoo-topbar'), 20, 9);
+    else {
+        if (badge) { over(im, t.img('header-badge'), 16, 14); const s = as.symbols['header/' + badge]; over(im, s, Math.round(32 - s.w / 2), Math.round(30 - s.h / 2)); }
+        text(im, badge ? 60 : 20, 29.5, title, 25, 700);
+    }
+    over(im, t.img('icon-wifi-signal-03'), 505, 7); over(im, t.img('power-50%-icon'), 552, 6); text(im, 588, 30, '56%', 16, 500);
+    over(im, t.img('tips-bar-bg'), 0, 420);
+    hints.forEach(([b, s], i) => { over(im, t.img('icon-' + b + '-54'), 20 + 156 * i, 434); text(im, 57 + 157 * i, 450, s, 22, 500, { slant: true }); });
+    if (count) text(im, 615, 450, count, 22, 500, { anchor: 'r', slant: true });
+    return im;
+}
+function cover(i) {
+    const c = context(250, 250), [a, b] = COVERS[i], g = c.createLinearGradient(0, 0, 0, 250); g.addColorStop(0, a); g.addColorStop(1, b);
+    c.fillStyle = g; c.fillRect(0, 0, 250, 250); c.fillStyle = '#ffecb4'; disc(c, 90 + 14 * i, 105, 46); c.fillStyle = 'rgba(0,0,0,.72)';
+    c.beginPath(); c.moveTo(0, 250); for (let x = 0; x <= 250; x += 5) c.lineTo(x, 190 + 16 * Math.sin(x / (18 + 4 * i) + i)); c.lineTo(250, 250); c.fill();
+    return fromPixels(c.getImageData(0, 0, 250, 250));
+}
+function fromPixels(p) { const o = empty(p.width, p.height); for (let i = 0; i < o.d.length; i++) o.d[i] = p.data[i] / 255; return o; }
+
+const SCREENS = {
+    home(t, as, sel) {
+        const im = frame(t, null, null, [['A', 'SELECT']], '', as);
+        ['favorite', 'game', 'app', 'setting'].forEach((n, i) => {
+            over(im, t.img('ic-' + n + (i === sel ? '-f' : '-n')), 10 + 155 * i, 66);
+            text(im, 87 + 155 * i, 284, ['Favorites', 'Games', 'Apps', 'Settings'][i], 20, 500, { anchor: 'm', color: i === sel ? WHITE : hex('#ECE8F5') });
+            over(im, t.img(i === sel ? 'dot-a' : 'dot-n'), 262 + 29 * i, 390);
+        });
+        return im;
+    },
+    list(t, as, sel) {
+        const im = frame(t, 'Game Boy', null, [['A', 'SELECT'], ['B', 'BACK']], (sel + 1) + '/12', as);
+        over(im, t.img('bg-list-s'), 0, 60 + 60 * sel); over(im, t.img('preview-bg'), 384, 60); over(im, cover(sel), 384, 115);
+        TITLES.forEach((n, i) => text(im, 34, 90 + 60 * i, n, 24, 700));
+        return im;
+    },
+    settings(t, as, sel) {
+        const im = frame(t, 'Settings', 'settings', [['A', 'SELECT'], ['B', 'BACK']], (sel + 1) + '/10', as);
+        over(im, t.img('bg-list-s'), 0, 60 + 60 * sel);
+        SETTINGS.forEach(([ic, n, v], i) => { const s = as.symbols[ic]; over(im, s, Math.round(37 - s.w / 2), Math.round(90 + 60 * i - s.h / 2)); text(im, 65, 90 + 60 * i, n, 24, 700); if (v) text(im, 475, 90 + 60 * i, v, 24, 700, { anchor: 'm', color: hex('#E4DFF0') }); });
+        return im;
+    },
+    tweaks(t, as, sel) {
+        const im = frame(t, 'Tweaks', 'settings', [['A', 'SELECT'], ['B', 'BACK']], '', as);
+        TILES.forEach(([ic, n, d], i) => {
+            const x = 14 + 208 * (i % 3), y = 76 + 172 * Math.floor(i / 3), s = as.tiles[ic];
+            over(im, t.img('extra/tweaks-tile-' + (i === sel ? 'f' : 'n')), x, y); over(im, s, x + Math.round((196 - s.w) / 2), y + 22);
+            text(im, x + 98, y + 104, n, 24, 700, { anchor: 'm' }); text(im, x + 98, y + 134, d, 18, 400, { anchor: 'm' });
+        });
+        return im;
+    },
+    dialog(t, as, sel) {
+        const im = SCREENS.list(t, as, sel);
+        for (let i = 0; i < 640 * 420 * 4; i++) if (i % 4 !== 3) im.d[i] *= .34;
+        over(im, t.img('pop-bg'), 0, 75);
+        text(im, 320, 100, 'Delete game from SD card?', 25, 700, { anchor: 'm' });
+        text(im, 320, 160, 'Confirm that you want to delete', 24, 500, { anchor: 'm' }); text(im, 320, 192, 'this game from your SD card.', 24, 500, { anchor: 'm' });
+        [['A', 'OK'], ['B', 'CANCEL']].forEach(([b, s], i) => { over(im, t.img('icon-' + b + '-54'), 252, 235 + 42 * i); text(im, 294, 251 + 42 * i, s, 22, 500, { slant: true }); });
+        return im;
+    },
+    on: t => t.img('extra/bootScreen'),
+    off: t => t.img('extra/Screen_Off'),
+    charging: (t, as, sel) => t.once('extra/chargingState' + clamp(sel, 0, FRAMES - 1))
+};
+
+// ---------- files ----------
+function bytes(im) {
+    const o = new Uint8ClampedArray(im.w * im.h * 4);
+    for (let i = 0; i < o.length; i++) o[i] = Math.floor(clamp01(im.d[i]) * 255 + .5);
+    return o;
+}
+const CRC = new Uint32Array(256).map((_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+function crc32(...parts) { let c = 0xFFFFFFFF; for (const b of parts) for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+async function deflate(data) {
+    const s = new Blob([data]).stream().pipeThrough(new CompressionStream('deflate'));
+    return new Uint8Array(await new Response(s).arrayBuffer());
+}
+async function png(im) {
+    const px = bytes(im); let solid = true;
+    for (let i = 3; i < px.length; i += 4) if (px[i] !== 255) { solid = false; break; }
+    const n = solid ? 3 : 4, row = im.w * n, raw = new Uint8Array(row * im.h);
+    for (let i = 0, j = 0; i < px.length; i += 4) { raw[j++] = px[i]; raw[j++] = px[i + 1]; raw[j++] = px[i + 2]; if (!solid) raw[j++] = px[i + 3]; }
+    const out = new Uint8Array((row + 1) * im.h), tries = [0, 1, 2, 3, 4].map(() => new Uint8Array(row));
+    for (let y = 0; y < im.h; y++) {
+        const sums = [0, 0, 0, 0, 0];
+        for (let x = 0; x < row; x++) {
+            const v = raw[y * row + x], a = x >= n ? raw[y * row + x - n] : 0, b = y ? raw[(y - 1) * row + x] : 0, c = x >= n && y ? raw[(y - 1) * row + x - n] : 0;
+            const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c), pr = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+            const f = [v, v - a, v - b, v - ((a + b) >> 1), v - pr];
+            for (let k = 0; k < 5; k++) { const q = f[k] & 255; tries[k][x] = q; sums[k] += q < 128 ? q : 256 - q; }
+        }
+        const best = sums.indexOf(Math.min(...sums)); out[y * (row + 1)] = best; out.set(tries[best], y * (row + 1) + 1);
+    }
+    const head = new Uint8Array(13), v = new DataView(head.buffer); v.setUint32(0, im.w); v.setUint32(4, im.h); head[8] = 8; head[9] = solid ? 2 : 6;
+    const parts = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])];
+    for (const [type, data] of [['IHDR', head], ['IDAT', await deflate(out)], ['IEND', new Uint8Array(0)]]) {
+        const l = new Uint8Array(4), c = new Uint8Array(4), n4 = new TextEncoder().encode(type);
+        new DataView(l.buffer).setUint32(0, data.length); new DataView(c.buffer).setUint32(0, crc32(n4, data)); parts.push(l, n4, data, c);
+    }
+    return new Uint8Array(await new Blob(parts).arrayBuffer());
+}
+function zip(files) { // [name, bytes]; not compressed again: PNGs already are
+    const parts = [], index = [], now = new Date(), enc = new TextEncoder(); let at = 0;
+    const time = now.getHours() << 11 | now.getMinutes() << 5 | now.getSeconds() >> 1, date = Math.max(0, now.getFullYear() - 1980) << 9 | now.getMonth() + 1 << 5 | now.getDate();
+    for (const [name, data] of files) {
+        const n = enc.encode(name), h = new DataView(new ArrayBuffer(30)), c = new DataView(new ArrayBuffer(46)), crc = crc32(data);
+        h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x800, true); h.setUint16(10, time, true); h.setUint16(12, date, true);
+        h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, n.length, true);
+        c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x800, true); c.setUint16(12, time, true); c.setUint16(14, date, true);
+        c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, n.length, true); c.setUint32(42, at, true);
+        parts.push(new Uint8Array(h.buffer), n, data); index.push(new Uint8Array(c.buffer), n); at += 30 + n.length + data.length;
+    }
+    const size = index.reduce((s, b) => s + b.length, 0), e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, size, true); e.setUint32(16, at, true);
+    return new Blob([...parts, ...index, new Uint8Array(e.buffer)], { type: 'application/zip' });
+}
+function config(p) {
+    return JSON.stringify({
+        name: p.name, author: p.author || 'Unknown',
+        description: 'Liquid glass look by Guilhermecmt, made with the RedOnion theme creator. White symbols from Silky RedOnion by DiMo + fireball33x. Font: Rubik.',
+        batteryPercentage: { visible: true, font: 'Rubik-500.ttf', color: '#FFFFFF', size: 16, offsetX: 36, fixed: true },
+        title: { font: 'Rubik-700.ttf', size: 25, color: '#FFFFFF', align: 'left' },
+        hint: { font: 'Rubik-500.ttf', size: 22, color: '#FFFFFF' },
+        currentpage: { color: '#FFFFFF' }, total: { color: '#FFFFFF' },
+        grid: { font: 'Rubik-500.ttf', grid1x4: 20, grid3x4: 18, color: '#ECE8F5', selectedcolor: '#FFFFFF' },
+        list: { font: 'Rubik-400.ttf', size: 24, color: '#FFFFFF', valuecolor: '#E4DFF0', arrows: 'selected', settingsicons: 'compact' },
+        keyboard: { color: '#FFFFFF' },
+        gamelist: { bold: true, iconleftmargin: 18, searchcolor: '#FFD76A' }
+    }, null, 4) + '\n';
+}
+
+// ---------- what the page calls ----------
+async function pixels(data) {
+    const b = await createImageBitmap(new Blob([data], { type: 'image/png' })), c = context(b.width, b.height); c.drawImage(b, 0, 0);
+    return fromPixels(c.getImageData(0, 0, b.width, b.height));
+}
+// files: {fonts: {400: bytes..}, symbols: {name: bytes}, tiles: {name: bytes}, logo, gs, licence}
+async function createEngine(files, setFont) {
+    for (const w in files.fonts) await setFont(w, files.fonts[w]);
+    const as = { symbols: {}, tiles: {}, logo: await pixels(files.logo), gs: {} };
+    for (const n in files.symbols) as.symbols[n] = await pixels(files.symbols[n]);
+    for (const n in files.tiles) as.tiles[n] = await pixels(files.tiles[n]);
+    const g = await pixels(files.gs); let x0 = 0;
+    for (const [n, w] of [['screen', 28], ['bin', 25], ['time', 25], ['home', 26]]) {
+        const m = as.gs[n] = { w, h: 40, d: new Float32Array(w * 40) };
+        for (let y = 0; y < 40; y++) for (let x = 0; x < w; x++) m.d[y * w + x] = g.d[(y * g.w + x0 + x) * 4];
+        x0 += w;
+    }
+    let theme = null;
+    return {
+        names: Object.keys(PICTURES),
+        set(p) { theme = new Theme(p, as); },
+        contrast: () => contrast(theme),
+        // the most light with which white text can still be read
+        readable(p) {
+            let light = p.light;
+            for (let i = 0; i < 24; i++) { theme = new Theme({ ...p, light }, as); if (contrast(theme) >= 4.5) break; light *= .92; }
+            return light;
+        },
+        screen: (name, sel) => bytes(SCREENS[name](theme, as, sel)),
+        picture: name => { const im = theme.img(name); return { w: im.w, h: im.h, data: bytes(im) }; },
+        async build(progress) {
+            const p = theme.p, dir = p.name + '/', out = [], names = Object.keys(PICTURES), enc = new TextEncoder();
+            for (let i = 0; i < names.length; i++) { out.push([dir + 'skin/' + names[i] + '.png', await png(theme.once(names[i]))]); progress((i + 1) / (names.length + 1)); }
+            for (const n in files.symbols) out.push([dir + 'skin/' + n + '.png', files.symbols[n]]);
+            for (const w in files.fonts) out.push([dir + 'Rubik-' + w + '.ttf', files.fonts[w]]);
+            const big = context(W, H); big.putImageData(new ImageData(bytes(SCREENS.home(theme, as, 1)), W, H), 0, 0);
+            const small = context(480, 360); small.imageSmoothingQuality = 'high'; small.drawImage(big.canvas, 0, 0, 480, 360);
+            out.push([dir + 'preview.png', await png(fromPixels(small.getImageData(0, 0, 480, 360)))], [dir + 'config.json', enc.encode(config(p))],
+                [dir + 'skin/extra/chargingState.json', enc.encode('{\n    "frame_delay": 80\n}\n')], [dir + 'OFL-Rubik.txt', files.licence]);
+            out.sort((a, b) => (a[0] < b[0] ? -1 : 1)); progress(1);
+            return zip(out);
+        }
+    };
+}
+root.createEngine = createEngine;
+})(typeof self !== 'undefined' ? self : globalThis);

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RedOnion theme creator</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+  <h1 data-t="title"></h1>
+  <p class="lead" data-t="lead"></p>
+  <div class="lang" role="group" aria-label="Language">
+    <button type="button" data-lang="en" lang="en">English</button>
+    <button type="button" data-lang="pt" lang="pt-BR">Português</button>
+  </div>
+</header>
+<main>
+  <section class="stage" aria-labelledby="h-preview">
+    <h2 id="h-preview" class="hide" data-t="preview"></h2>
+    <div class="miyoo" id="miyoo">
+      <div class="glassplate"><canvas id="screen" width="640" height="480" role="img"></canvas><p id="wait" data-t="loading"></p></div>
+      <div class="keys">
+        <div class="pad">
+          <button type="button" data-key="up" data-l="up"></button>
+          <button type="button" data-key="left" data-l="left"></button>
+          <i></i>
+          <button type="button" data-key="right" data-l="right"></button>
+          <button type="button" data-key="down" data-l="down"></button>
+        </div>
+        <div class="small" aria-hidden="true"><i></i><i></i></div>
+        <div class="round">
+          <i aria-hidden="true">X</i><i aria-hidden="true">Y</i>
+          <button type="button" data-key="a" data-l="keyA">A</button>
+          <button type="button" data-key="b" data-l="keyB">B</button>
+        </div>
+      </div>
+    </div>
+    <fieldset class="screens" id="screens"><legend data-t="see"></legend></fieldset>
+    <p class="warn" id="warn" role="status" hidden><span data-t="hard"></span> <button type="button" id="darken" data-t="darken"></button></p>
+  </section>
+
+  <form id="form" autocomplete="off">
+    <fieldset class="presets" id="presets"><legend data-t="start"></legend></fieldset>
+
+    <fieldset>
+      <legend data-t="background"></legend>
+      <div class="two">
+        <label><input type="radio" name="bg" value="waves" checked> <span data-t="waves"></span></label>
+        <label><input type="radio" name="bg" value="photo"> <span data-t="photo"></span></label>
+      </div>
+      <div id="waves">
+        <div class="colors" id="colors"></div>
+        <button type="button" id="shuffle" data-t="shuffle"></button>
+      </div>
+      <div id="photo" hidden>
+        <p class="file"><label class="pick"><span data-t="choose"></span><input type="file" id="file" accept="image/*"></label> <span id="filename" data-t="drop"></span></p>
+        <p class="error" id="fileerror" role="alert" hidden></p>
+        <div id="photoset" hidden>
+          <label class="slide"><span data-t="zoom"></span><input type="range" id="zoom" min="1" max="4" step=".05" value="1"></label>
+          <label class="slide"><span data-t="across"></span><input type="range" id="px" min="0" max="1" step=".01" value=".5"></label>
+          <label class="slide"><span data-t="updown"></span><input type="range" id="py" min="0" max="1" step=".01" value=".5"></label>
+          <label class="slide"><span data-t="blur"></span><input type="range" id="blur" min="0" max="16" step="1" value="2"></label>
+        </div>
+      </div>
+      <label class="slide"><span data-t="light"></span><input type="range" id="light" min=".2" max="1.1" step=".02"></label>
+    </fieldset>
+
+    <fieldset>
+      <legend data-t="accent"></legend>
+      <label class="color wide"><input type="color" id="accent"><span data-t="accentwhere"></span></label>
+    </fieldset>
+
+    <fieldset class="names">
+      <legend data-t="names"></legend>
+      <label><span data-t="themename"></span><input type="text" id="name" maxlength="40"></label>
+      <p class="hint" id="namehint" role="status" hidden></p>
+      <label><span data-t="author"></span><input type="text" id="author" maxlength="40"></label>
+    </fieldset>
+
+    <div class="get">
+      <button type="submit" id="get" disabled data-t="get"></button>
+      <progress id="bar" max="1" value="0" hidden></progress>
+      <p id="done" role="status"></p>
+    </div>
+  </form>
+</main>
+<section class="how">
+    <h2 data-t="how"></h2>
+    <ol><li data-t="how1"></li><li data-t="how2"></li><li data-t="how3"></li></ol>
+    <p data-t="sizes"></p>
+    <p data-t="private"></p>
+</section>
+<footer><p data-t="credits"></p><p><span data-t="code"></span> <a href="https://github.com/Guilhermecmt/redonion-theme-creator">github.com/Guilhermecmt/redonion-theme-creator</a></p></footer>
+<script id="files" type="application/json">/*FILES*/</script>
+<script id="engine" type="text/plain">/*ENGINE*/</script>
+<script>/*APP*/</script>
+</body>
+</html>
