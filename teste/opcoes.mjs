@@ -1,0 +1,30 @@
+// Passa por cada opcao do motor e guarda uma folha com as telas: node teste/opcoes.mjs <fundos|vidro|letras|leitura>
+import { mkdirSync, writeFileSync } from 'node:fs'; import { abrir } from './navegador.mjs';
+const R = new URL('..', import.meta.url).pathname.slice(1), S = R + 'teste/saida/opcoes/', parte = process.argv[2]; mkdirSync(S, { recursive: true });
+const V = (nome, tela, sel, o) => ({ nome, tela, sel, o });
+const CENAS = ['gradient', 'stars', 'mountains', 'retro', 'shapes', 'bokeh', 'buttons'];
+const PARTES = {
+    fundos: [...CENAS.flatMap(s => [V(s, 'home', 1, { scene: s }), V(s + ' 2', 'list', 2, { scene: s, seed: 5 })]), V('foto cinza', 'home', 1, { foto: 1, photoStyle: 'grey' }), V('foto duas cores', 'home', 1, { foto: 1, photoStyle: 'duo' }), V('bordas', 'home', 1, { vignette: 1 }), V('linhas', 'home', 1, { texture: 'lines' }), V('granulado', 'home', 1, { texture: 'grain' })],
+    vidro: [V('reto', 'home', 1, { round: 0 }), V('redondo', 'settings', 1, { round: 1.6 }), V('reto pergunta', 'dialog', 1, { round: 0 }), V('claro', 'home', 1, { frost: -1 }), V('fosco', 'home', 1, { frost: 1 }), V('sem distorcao', 'home', 1, { bend: 0 }), V('muita distorcao', 'home', 1, { bend: 3 }), V('cor', 'home', 1, { tint: '#0b5cff', tintAmount: .6 }), V('cor tweaks', 'tweaks', 1, { tint: '#0b5cff', tintAmount: .4 }), V('sem brilho', 'home', 1, { halo: 0 }), V('muito brilho', 'home', 1, { halo: 2 }), ...['solid', 'outline', 'bar'].flatMap(r => [V('linha ' + r, 'list', 1, { row: r }), V('ajustes ' + r, 'settings', 1, { row: r, round: 1.6 })])],
+    letras: [...['Nunito', 'Exo2', 'Oswald', 'Jersey10'].flatMap(f => [V(f, 'settings', 1, { font: f }), V(f + ' inicio', 'home', 1, { font: f })]), V('cores', 'settings', 1, { ink: '#ffe9a8', symbol: '#7af0c8' }), V('cor escura', 'list', 1, { ink: '#000000', symbol: '#101060' }), V('contorno', 'home', 1, { icons: 'line' }), V('contorno 0', 'home', 0, { icons: 'line' }), V('pixel', 'home', 1, { icons: 'pixel', font: 'Jersey10' }), V('pixel 3', 'home', 3, { icons: 'pixel' }), V('palavra', 'home', 1, { word: 'Meu Miyoo' }), V('palavra longa', 'home', 1, { word: 'WWWWWWWWWWWWWW' })]
+};
+const n = await abrir(), falha = []; const ok = (c, t) => { if (!c) { falha.push(t); console.log('FALHA ' + t); } };
+try {
+    await n.cmd('Page.navigate', { url: 'file:///' + R + 'index.html' }); await n.ate(`document.getElementById('wait')?.hidden`);
+    await n.js(`(async()=>{const b=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),u=v=>typeof v==='string'?b(v):Object.fromEntries(Object.entries(v).map(([k,x])=>[k,u(x)]));(0,eval)(document.getElementById('engine').textContent);window.E=await createEngine(u(JSON.parse(document.getElementById('files').textContent)),async()=>{});
+        window.P={name:'t',author:'',base:'#0a0c1e',accent:'#ff3b5c',light:.8,glows:[[.12,.25,.35,.45,'#5a1fd0',.55],[.8,.3,.4,.4,'#0a6cff',.45],[.5,.85,.55,.35,'#ff2d6f',.4],[.95,.85,.3,.35,'#00c2a8',.35]],ribbons:[[.3,.1,.9,.4,.22,'#7a4dff',.55],[.46,.13,.8,2.2,.24,'#ff3d7f',.6],[.6,.1,1.1,4,.22,'#ff9a3d',.42],[.72,.09,.9,5.4,.22,'#19c8ff',.45]]};
+        const c=new OffscreenCanvas(640,480),x=c.getContext('2d'),g=x.createLinearGradient(0,0,640,480);g.addColorStop(0,'#ffe08a');g.addColorStop(.5,'#f77');g.addColorStop(1,'#39f');x.fillStyle=g;x.fillRect(0,0,640,480);x.fillStyle='#fff';for(let i=0;i<12;i++){x.beginPath();x.arc(i*173%640,i*97%480,20+i*4,0,7);x.fill()}window.F=x.getImageData(0,0,640,480).data;
+        window.L=o=>{const p={...P,...o};if(o.foto)p.photo=F;return p};window.H=d=>{let h=0;for(let i=0;i<d.length;i++)h=(h*31+d[i])|0;return h}})()`);
+    if (parte === 'leitura') {
+        const casos = [...CENAS.map(s => ({ scene: s, light: 1.1 })), { frost: 1, light: 1.1 }, { tint: '#ffffff', tintAmount: .6 }, { ink: '#000000', symbol: '#000000', light: 1.1 }, { foto: 1, photoStyle: 'duo', duo: ['#ffffff', '#ffffff'], light: 1.1 }, { scene: 'retro', ink: '#ffee00', row: 'solid', accent: '#ffffff', frost: 1, tint: '#ffff00', tintAmount: .6 }];
+        for (const o of casos) { const r = JSON.parse(await n.js(`(()=>{const p=L(${JSON.stringify(o)});E.set(p);const antes=E.contrast(),t=performance.now(),q=E.readable(p),ms=performance.now()-t;E.set({...p,...q});return JSON.stringify({antes,depois:E.contrast(),ms:Math.round(ms),q})})()`)); console.log(JSON.stringify(o), r.antes.toFixed(2), '->', r.depois.toFixed(2), r.ms + ' ms', JSON.stringify(r.q)); ok(r.depois >= 4.45, 'ilegivel ' + JSON.stringify(o)); }
+    } else {
+        const casos = PARTES[parte], base = {};
+        const { data, linhas } = JSON.parse(await n.js(`(async()=>{const casos=${JSON.stringify(casos)},col=4,c=new OffscreenCanvas(col*480,Math.ceil(casos.length/col)*390),x=c.getContext('2d'),linhas=[];x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);const b={};
+            for(const [i,v] of casos.entries()){const k=v.tela+v.sel;if(!b[k]){E.set(L(v.o.foto?{foto:1}:{}));b[k]=H(E.screen(v.tela,v.sel));}const t=performance.now();E.set(L(v.o));const d=E.screen(v.tela,v.sel),ms=Math.round(performance.now()-t),s=new OffscreenCanvas(640,480);s.getContext('2d').putImageData(new ImageData(d,640,480),0,0);x.drawImage(s,(i%col)*480+5,Math.floor(i/col)*390+24,470,352);x.fillStyle='#000';x.font='16px sans-serif';x.fillText(v.nome,(i%col)*480+8,Math.floor(i/col)*390+17);linhas.push([v.nome,H(d)!==b[k],ms,+E.contrast().toFixed(2)]);}
+            const u=new Uint8Array(await (await c.convertToBlob({type:'image/jpeg',quality:.88})).arrayBuffer());let s='';for(let i=0;i<u.length;i+=30000)s+=String.fromCharCode(...u.subarray(i,i+30000));return JSON.stringify({data:btoa(s),linhas})})()`));
+        writeFileSync(S + parte + '.jpg', Buffer.from(data, 'base64')); for (const [nome, mudou, ms, c] of linhas) { ok(mudou, nome + ' nao muda nada'); console.log(nome, ms + ' ms', 'contraste', c); }
+    }
+    ok(!n.erros.length, n.erros.join(' | '));
+} catch (x) { falha.push(x.stack); console.log(x.stack); } finally { await n.fechar(); }
+console.log(parte, falha.length ? 'FALHAS: ' + falha.length : 'TUDO CERTO'); process.exitCode = falha.length ? 1 : 0;

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RedOnion theme creator</title>
+<meta name="description" content="Make your own theme for the Miyoo Mini with RedOnion: colors, backgrounds, photo, glass, letters and symbols. See it on the screen and save it.">
 <style>/*STYLE*/</style>
 </head>
 <body>
@@ -43,13 +44,12 @@
   <form id="form" autocomplete="off">
     <fieldset class="presets" id="presets"><legend data-t="start"></legend></fieldset>
 
-    <fieldset>
-      <legend data-t="background"></legend>
-      <div class="two">
-        <label><input type="radio" name="bg" value="waves" checked> <span data-t="waves"></span></label>
-        <label><input type="radio" name="bg" value="photo"> <span data-t="photo"></span></label>
-      </div>
-      <div id="waves">
+    <div class="mix"><button type="button" id="surprise" data-t="surprise"></button> <button type="button" id="reset" data-t="reset"></button></div>
+
+    <details open>
+      <summary><h2 data-t="background"></h2></summary>
+      <fieldset class="scenes" id="scenes"><legend class="hide" data-t="background"></legend></fieldset>
+      <div id="drawn">
         <div class="colors" id="colors"></div>
         <button type="button" id="shuffle" data-t="shuffle"></button>
       </div>
@@ -61,15 +61,45 @@
           <label class="slide"><span data-t="across"></span><input type="range" id="px" min="0" max="1" step=".01" value=".5"></label>
           <label class="slide"><span data-t="updown"></span><input type="range" id="py" min="0" max="1" step=".01" value=".5"></label>
           <label class="slide"><span data-t="blur"></span><input type="range" id="blur" min="0" max="16" step="1" value="2"></label>
+          <fieldset class="chips" data-pick="photoStyle"><legend data-t="photoStyle"></legend></fieldset>
+          <div class="pair" id="duo" hidden>
+            <label class="color"><input type="color" data-duo="0"><span data-t="duoDark"></span></label>
+            <label class="color"><input type="color" data-duo="1"><span data-t="duoLight"></span></label>
+          </div>
         </div>
       </div>
       <label class="slide"><span data-t="light"></span><input type="range" id="light" min=".2" max="1.1" step=".02"></label>
-    </fieldset>
+      <label class="slide"><span data-t="vignette"></span><input type="range" data-o="vignette" min="0" max="1" step=".05"></label>
+      <fieldset class="chips" data-pick="texture"><legend data-t="texture"></legend></fieldset>
+    </details>
 
     <fieldset>
       <legend data-t="accent"></legend>
       <label class="color wide"><input type="color" id="accent"><span data-t="accentwhere"></span></label>
     </fieldset>
+
+    <details id="glass">
+      <summary><h2 data-t="glass"></h2><span data-t="glassAbout"></span></summary>
+      <label class="slide"><span data-t="round"></span><input type="range" data-o="round" min="0" max="1.6" step=".1"></label>
+      <label class="slide"><span data-t="frost"></span><input type="range" data-o="frost" min="-1" max="1" step=".1"></label>
+      <label class="slide"><span data-t="bend"></span><input type="range" data-o="bend" min="0" max="3" step=".1"></label>
+      <label class="slide"><span data-t="halo"></span><input type="range" data-o="halo" min="0" max="2" step=".1"></label>
+      <label class="slide"><span data-t="tintAmount"></span><input type="range" data-o="tintAmount" min="0" max=".6" step=".03"></label>
+      <label class="color wide"><input type="color" data-o="tint"><span data-t="tint"></span></label>
+      <fieldset class="chips" data-pick="row"><legend data-t="row"></legend></fieldset>
+    </details>
+
+    <details id="letters">
+      <summary><h2 data-t="letters"></h2><span data-t="lettersAbout"></span></summary>
+      <fieldset class="chips fonts" data-pick="font"><legend data-t="font"></legend></fieldset>
+      <div class="pair">
+        <label class="color"><input type="color" data-o="ink"><span data-t="ink"></span></label>
+        <label class="color"><input type="color" data-o="symbol"><span data-t="symbol"></span></label>
+      </div>
+      <p class="hint low" data-t="inkhint"></p>
+      <fieldset class="chips" data-pick="icons"><legend data-t="icons"></legend></fieldset>
+      <label class="field"><span data-t="word"></span><input type="text" data-o="word" maxlength="14" placeholder="RedOnion"></label>
+    </details>
 
     <fieldset class="names">
       <legend data-t="names"></legend>
