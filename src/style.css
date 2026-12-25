@@ -115,7 +115,7 @@ input[type=range] { width: 100%; margin: 0; }
 .get button:hover { background: #6f1138; } .get button:disabled { background: #7c6878; border-color: transparent; cursor: default; }
 progress { width: 100%; margin-top: 12px; } #done { margin: 10px 0 0; min-height: 1.5em; overflow-wrap: anywhere; }
 .how { background: var(--flesh); border-radius: 22px; padding: 26px 30px; }
-.how p, .how ol { max-width: 72ch; margin: 0 0 10px; } .how ol { padding-left: 1.3em; } .how li { margin-bottom: 4px; } .how p:last-child { margin: 0; }
+.how p, .how ol { max-width: 72ch; margin: 0 0 10px; } .how ol { padding-left: 1.3em; } .how li { margin-bottom: 4px; } .how p:last-child { margin: 0; } .how ol + h2 { margin-top: 24px; }
 footer { padding-block: 22px 34px; font-size: .92rem; color: var(--soft); } footer p { margin: 0 0 6px; max-width: 90ch; } a { color: var(--skin); overflow-wrap: anywhere; }
 
 .mini { display: none; }

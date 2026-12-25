@@ -1,4 +1,4 @@
-// Abre a pagina pronta, usa como uma pessoa e guarda fotos e zips: node teste/pagina.mjs <uso|foto|fundos1|fundos2|controles|desfazer|telas> [endereco no ar]
+// Abre a pagina pronta, usa como uma pessoa e guarda fotos e zips: node teste/pagina.mjs <uso|foto|compartilhar|fundos1|fundos2|controles|desfazer|telas> [endereco no ar]
 import { mkdirSync, readFileSync, existsSync, rmSync } from 'node:fs'; import { abrir } from './navegador.mjs';
 const parte = process.argv[2], R = new URL('..', import.meta.url).pathname.slice(1), S = R + 'teste/saida/pagina/' + parte + '/', URLP = process.argv[3] || 'file:///' + R + 'index.html'; rmSync(S, { recursive: true, force: true }); mkdirSync(S + 'zip', { recursive: true });
 const n = await abrir({ w: 1280, h: 900 }), dorme = ms => new Promise(r => setTimeout(r, ms)), falha = []; const ok = (c, t) => { console.log((c ? 'ok    ' : 'FALHA ') + t); if (!c) falha.push(t); };
@@ -27,6 +27,14 @@ const PARTES = {
         await clica('[value=duo]'); const duo = await pronto(); ok(duo !== cor && await n.js(`!document.getElementById('duo').hidden`), 'duas cores muda a foto e mostra as cores'); await poe('[data-duo="1"]', '#50ffb0'); ok(await pronto() !== duo, 'trocar a cor clara muda a foto'); await n.foto(S + 'duas-cores.png'); await clica('[value=grey]'); await pronto(); await n.foto(S + 'cinza.png');
         await manda(0, 'f.txt'); await dorme(300); ok(await n.js(`!document.getElementById('fileerror').hidden`), 'arquivo que nao e imagem avisa'); await clica('#darken'); await dorme(500); await legivel(); const z = await salva('Teste Foto'); ok(existsSync(z), 'zip da foto salvo');
         await clica('[data-lang=pt]'); ok(await n.js(`document.getElementById('fileerror').textContent.startsWith('Não')`), 'aviso acompanha o idioma');
+    },
+    // o zip sai como o repositorio de temas pede: "Nome by Autor.zip", previa 640x480, description.txt
+    async compartilhar() {
+        await pronto(); await poe('#author', 'João / Zé'); await poe('#about', '  Um tema   de teste, com "aspas".  '); await poe('#name', 'Teste Repo'); await clica('#get'); await n.ate(`document.getElementById('done').textContent.includes('MB')`, 40);
+        const f = S + 'zip/Teste Repo by Joao Ze.zip'; for (let i = 0; i < 100 && !existsSync(f); i++) await dorme(100); ok(existsSync(f), 'nome do arquivo tem o autor'); ok(await n.js(`document.getElementById('done').textContent.includes('Teste Repo by Joao Ze.zip')`), 'a pagina diz o nome certo');
+        const z = abreZip(f), v = z.get('preview.png'); ok(v.readUInt32BE(16) === 640 && v.readUInt32BE(20) === 480, 'previa de 640x480'); ok(z.get('description.txt').toString() === 'Um tema de teste, com "aspas".\n', 'descricao limpa'); ok(JSON.parse(z.get('config.json')).name === 'Teste Repo', 'a pasta e o nome continuam sem o autor');
+        await poe('#author', ''); await poe('#about', ''); const g = await salva('Sem Autor'); ok(existsSync(g) && !abreZip(g).has('description.txt'), 'sem autor e sem texto: so o nome');
+        await n.js(`document.querySelector('.how').scrollIntoView()`); await n.foto(S + 'ajuda.png');
     },
     async fundos1() { await fundos(['nature', 'adventure']); },
     async fundos2() { await fundos(['future', 'abstract']); },

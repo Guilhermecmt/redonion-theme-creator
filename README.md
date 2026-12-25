@@ -33,10 +33,14 @@ If the text gets hard to read, the page tells you and can fix it.
 2. On the Miyoo, open **Apps**, then **Themes**.
 3. Choose your theme and press A.
 
+## Share it
+
+Fill in **Made by** before you save. The file is then named `Theme name by Author.zip`, with a 640x480 preview and your text about the theme, as the [RedOnion themes repository](https://github.com/Amiga500/RedOnion-themes) asks. Send it there with a pull request that adds it to the `themes` folder. Only send pictures you made or may share.
+
 ## Good to know
 
 - Themes are made for the 640x480 screen (Mini and Mini Plus). They have not been tested on the 752x560 screen of the Mini v4 and the Mini Flip. If you have one, please tell me how it looks in an [issue](https://github.com/Guilhermecmt/redonion-theme-creator/issues).
-- What was tested: a theme with the first look, in the RedOnion menu running on a PC. The new settings were only seen in the preview of the page. The Liquid Glass Aurora theme, which has the same design, runs on a Mini Plus. A `.zip` from this page has not been tried on a console yet.
+- What was tested: a theme with the first look, in the RedOnion menu running on a PC. One `.zip` saved from this page, with the Cherry blossom look, was installed with the Themes app and used on a Mini Plus. The other settings were only seen in the preview of the page.
 - The glass tiles in Tweaks need [this change in RedOnion](https://github.com/Amiga500/Onion/pull/376). Without it, Tweaks keeps its plain tiles.
 - The page was tested in Chrome. It needs a recent browser.
 - Your photo is not sent anywhere: the theme is made in your browser. If you share the theme, the photo goes with it.

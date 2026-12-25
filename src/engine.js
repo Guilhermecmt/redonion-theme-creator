@@ -854,9 +854,10 @@ async function createEngine(files, setFont) {
             for (const n in files.symbols) out.push([dir + 'skin/' + n + '.png', theme.recoloured(n) ? await png(theme.sign(n)) : files.symbols[n]]);
             for (const w in files.fonts[p.font]) out.push([dir + p.font + '-' + w + '.ttf', files.fonts[p.font][w]]);
             const big = context(W, H); big.putImageData(new ImageData(bytes(SCREENS.home(theme, as, 1)), W, H), 0, 0);
-            const small = context(480, 360); small.imageSmoothingQuality = 'high'; small.drawImage(big.canvas, 0, 0, 480, 360);
-            out.push([dir + 'preview.png', await png(fromPixels(small.getImageData(0, 0, 480, 360)))], [dir + 'config.json', enc.encode(config(theme))],
+            out.push([dir + 'preview.png', await png(fromPixels(big.getImageData(0, 0, W, H)))], [dir + 'config.json', enc.encode(config(theme))],
                 [dir + 'skin/extra/chargingState.json', enc.encode('{\n    "frame_delay": 80\n}\n')], [dir + 'OFL-' + p.font + '.txt', files.licences[p.font]]);
+            // shown next to the theme in the RedOnion theme downloader
+            if (p.about) out.push([dir + 'description.txt', enc.encode(p.about + '\n')]);
             out.sort((a, b) => (a[0] < b[0] ? -1 : 1)); progress(1);
             return zip(out);
         }

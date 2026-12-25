@@ -17,11 +17,12 @@ const TEXT = {
     letters: 'Letters and symbols', lettersAbout: 'Font, colors, icons and the word at the top', font: 'Font', ink: 'Letters', symbol: 'Symbols', inkhint: 'Dark colors are made lighter, because the system also writes over dark boxes. The symbols inside Tweaks belong to the system and do not change.', icons: 'Symbols of the home screen', word: 'Word at the top',
     picks: { photoStyle: { color: 'Original', grey: 'Black and white', duo: 'Two colors' }, texture: { none: 'None', lines: 'TV lines', grain: 'Grain' }, row: { glass: 'Glass', solid: 'Full color', outline: 'Outline', bar: 'Side bar' }, icons: { full: 'Full', line: 'Outline', pixel: 'Pixel' }, font: FONT_NAMES },
     choose: 'Choose a photo', drop: 'or drop it on this page', badphoto: 'This file cannot be opened as a picture. Try a JPG or PNG.', zoom: 'Zoom', across: 'Left or right', updown: 'Up or down', blur: 'Blur', light: 'Brightness',
-    accent: 'Highlight color', accentwhere: 'The selected card, the A button and the word “Red”', names: 'Name', themename: 'Name of the theme', author: 'Made by',
+    accent: 'Highlight color', accentwhere: 'The selected card, the A button and the word “Red”', names: 'Name', themename: 'Name of the theme', author: 'Made by', about: 'About the theme (optional)',
     cleaned: n => `It will be saved as “${n}”. The memory card accepts only plain letters, numbers and spaces.`, noname: 'Write a name for the theme.',
     get: 'Save the theme', making: 'Making the pictures…', done: (n, mb) => `Saved: ${n}.zip, ${mb} MB. Look in your downloads folder.`, failed: 'The theme could not be made. Reload the page and try again.',
     old: 'This browser is too old for this page. Use a recent Chrome, Edge, Firefox or Safari.',
     how: 'Put it on the Miyoo', how1: 'Copy the .zip to the Themes folder of the memory card. Do not unzip it.', how2: 'On the Miyoo, open Apps, then Themes.', how3: 'Choose your theme and press A.',
+    share: 'Share it with everyone', share1: 'Fill in “Made by” before you save: the file is then named the way the RedOnion themes repository asks.', share2: 'Send the .zip to the “themes” folder there, with a pull request. You need a GitHub account.', share3: 'Only send pictures you made or may share.', sharelink: 'RedOnion themes repository',
     sizes: 'The theme is made for the 640×480 screen of the Miyoo Mini and Mini Plus. It has not been tested on the Mini v4 and the Mini Flip, which have a 752×560 screen.',
     private: 'Your photo is not sent anywhere: the theme is made in your browser. If you share the theme, the photo goes with it.',
     credits: 'Glass look by Guilhermecmt. White symbols from Silky RedOnion, by DiMo + fireball33x. RedOnion logo by dredvm. Rubik, Nunito, Exo 2, Oswald and Jersey 10 fonts, SIL Open Font License 1.1.', code: 'Free software (GPL-3.0). Code and new versions:'
@@ -39,11 +40,12 @@ const TEXT = {
     letters: 'Letras e símbolos', lettersAbout: 'Fonte, cores, ícones e a palavra do topo', font: 'Fonte', ink: 'Letras', symbol: 'Símbolos', inkhint: 'Cores escuras são clareadas, porque o sistema também escreve sobre caixas escuras. Os símbolos dentro do Tweaks são do sistema e não mudam.', icons: 'Símbolos do início', word: 'Palavra do topo',
     picks: { photoStyle: { color: 'Original', grey: 'Preto e branco', duo: 'Duas cores' }, texture: { none: 'Nenhuma', lines: 'Linhas de TV', grain: 'Granulado' }, row: { glass: 'Vidro', solid: 'Cor cheia', outline: 'Contorno', bar: 'Barra lateral' }, icons: { full: 'Cheios', line: 'Contorno', pixel: 'Pixel' }, font: FONT_NAMES },
     choose: 'Escolher foto', drop: 'ou solte-a nesta página', badphoto: 'Não dá para abrir este arquivo como imagem. Tente um JPG ou PNG.', zoom: 'Zoom', across: 'Para os lados', updown: 'Altura', blur: 'Desfoque', light: 'Brilho',
-    accent: 'Cor de destaque', accentwhere: 'O cartão selecionado, o botão A e a palavra “Red”', names: 'Nome', themename: 'Nome do tema', author: 'Feito por',
+    accent: 'Cor de destaque', accentwhere: 'O cartão selecionado, o botão A e a palavra “Red”', names: 'Nome', themename: 'Nome do tema', author: 'Feito por', about: 'Sobre o tema (opcional)',
     cleaned: n => `Vai ser salvo como “${n}”. O cartão aceita só letras sem acento, números e espaços.`, noname: 'Escreva um nome para o tema.',
     get: 'Salvar o tema', making: 'Fazendo as imagens…', done: (n, mb) => `Salvo: ${n}.zip, ${mb} MB. Procure na pasta de downloads.`, failed: 'Não deu para fazer o tema. Recarregue a página e tente de novo.',
     old: 'Este navegador é antigo demais para esta página. Use um Chrome, Edge, Firefox ou Safari recente.',
     how: 'Coloque no Miyoo', how1: 'Copie o .zip para a pasta Themes do cartão de memória. Não descompacte.', how2: 'No Miyoo, abra Apps e depois Themes.', how3: 'Escolha o seu tema e aperte A.',
+    share: 'Compartilhe com todo mundo', share1: 'Preencha “Feito por” antes de salvar: o arquivo já sai com o nome que o repositório de temas do RedOnion pede.', share2: 'Envie o .zip para a pasta “themes” de lá, com um pull request. É preciso ter conta no GitHub.', share3: 'Só envie imagens suas ou que você possa compartilhar.', sharelink: 'Repositório de temas do RedOnion',
     sizes: 'O tema é feito para a tela de 640×480 do Miyoo Mini e do Mini Plus. Ainda não foi testado no Mini v4 e no Mini Flip, que têm tela de 752×560.',
     private: 'A sua foto não é enviada a lugar nenhum: o tema é feito no seu navegador. Se você compartilhar o tema, a foto vai junto.',
     credits: 'Visual de vidro por Guilhermecmt. Símbolos brancos do Silky RedOnion, por DiMo + fireball33x. Logo do RedOnion por dredvm. Fontes Rubik, Nunito, Exo 2, Oswald e Jersey 10, SIL Open Font License 1.1.', code: 'Programa livre (GPL-3.0). Código e novas versões:'
@@ -85,7 +87,7 @@ async function start() {
 // ---------- drawing ----------
 const look = () => {
   const p = { ...structuredClone(state.look), ...structuredClone(state.opts) }; p.scene = state.bg === 'photo' ? 'waves' : state.bg; p.photo = state.bg === 'photo' && state.photo ? state.photo : null; p.blur = +$('blur').value; p.word = p.word.trim();
-  p.name = cleanName($('name').value); p.author = $('author').value.trim(); return p;
+  p.name = cleanName($('name').value); p.author = $('author').value.trim(); p.about = $('about').value.trim().replace(/\s+/g, ' '); return p;
 };
 const ctx = $('screen').getContext('2d'), small = $('mini').firstElementChild.getContext('2d'); small.imageSmoothingQuality = 'high';
 // on a narrow page the screen scrolls away: a small copy stays in the corner
@@ -269,11 +271,13 @@ addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0])
 // ---------- saving ----------
 $('form').addEventListener('submit', async e => {
   e.preventDefault(); const name = nameHint(true); if (!name) { $('name').focus(); return; }
+  // "Name by Author.zip", as the RedOnion themes repository asks; the folder inside is the name alone
+  const by = cleanName($('author').value), file = by ? name + ' by ' + by : name;
   $('get').disabled = true; $('bar').hidden = false; $('bar').value = 0; $('done').textContent = T().making; await idle(); busy = true;
   try {
     await ask('set', [look()]); const zip = await ask('build', [], p => { $('bar').value = p; });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(zip); a.download = name + '.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    $('done').textContent = T().done(name, (zip.size / 1e6).toLocaleString(document.documentElement.lang, { maximumFractionDigits: 1 }));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(zip); a.download = file + '.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    $('done').textContent = T().done(file, (zip.size / 1e6).toLocaleString(document.documentElement.lang, { maximumFractionDigits: 1 }));
   } catch (x) { console.error(x); $('done').textContent = T().failed; }
   busy = false; $('bar').hidden = true; $('get').disabled = false; if (dirty) run();
 });
