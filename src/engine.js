@@ -140,34 +140,32 @@ function rim(s, i) {
 }
 
 // Glass with the bent, blurred background already painted in it.
-// pos: where the picture is on the screen.
+// pos: where the picture is on the screen. fade: the shadow ends before the edge of the picture, as the halo does.
 function glass(t, w, h, box, r, o) {
-    const { band = 18, shine = 1, shadow = .45, halo = false, pos = [0, 0], alpha = 1 } = o, { frost, bend: force, tintAmount: dye, halo: glow } = t.p;
+    const { band = 18, shine = 1, shadow = .45, halo = false, pos = [0, 0], fade = false } = o, { frost, bend: force, tintAmount: dye, halo: glow } = t.p;
     const shift = (o.shift ?? 20) * force, soft = frost ? Math.min(20, (o.soft ?? 4) * 2 ** (1.3 * frost)) : o.soft ?? 4;
     const haze = (o.haze ?? .10) * (1 + .6 * Math.min(0, frost)) + .12 * Math.max(0, frost), veil = (o.veil ?? 0) * (1 + .6 * Math.min(0, frost));
     const [x, y, rw, rh] = box, s = shape(w, h, x, y, rw, rh, t.corner(r, rw, rh)), n = w * h, im = empty(w, h), D = im.d;
+    const edge = (k, j) => { const e = clamp01(Math.min(k + .5, w - k - .5, j + .5, h - j - .5) / 9); return e * e * (3 - 2 * e); };
     const body = { w, h, d: new Float32Array(n) };
     for (let i = 0; i < n; i++) body.d[i] = inside(s, i);
     if (shadow) {
         const down = { w, h, d: new Float32Array(n) };
         for (let j = 0; j < h; j++) down.d.set(body.d.subarray(((j - 6 + h) % h) * w, ((j - 6 + h) % h) * w + w), j * w);
         const m = blurMask(down, 8);
-        for (let i = 0; i < n; i++) m.d[i] *= shadow * (1 - body.d[i]);
+        for (let i = 0; i < n; i++) m.d[i] *= shadow * (1 - body.d[i]) * (fade ? edge(i % w, Math.floor(i / w)) : 1);
         paint(im, m, 0, 0, BLACK);
     }
     if (halo && glow) {
         const m = blurMask(body, 6);
         for (let j = 0, i = 0; j < h; j++)
-            for (let k = 0; k < w; k++, i++) {
-                let e = clamp01(Math.min(k + .5, w - k - .5, j + .5, h - j - .5) / 9); e = e * e * (3 - 2 * e);
-                m.d[i] = clamp01(m.d[i] * 1.25 * glow) * (1 - body.d[i]) * e;
-            }
+            for (let k = 0; k < w; k++, i++) m.d[i] = clamp01(m.d[i] * 1.25 * glow) * (1 - body.d[i]) * edge(k, j);
         paint(im, m, 0, 0, t.accent);
     }
     const F = t.soft(soft), g = [0, 0, 0];
     for (let j = 0, i = 0; j < h; j++)
         for (let k = 0; k < w; k++, i++) {
-            const a = body.d[i] * alpha;
+            const a = body.d[i];
             if (a <= 0) continue;
             const d = s.d[i], nx = s.nx[i], ny = s.ny[i], q = 1 - clamp01(-d / band), bend = shift * q * q;
             for (let c = 0; c < 3; c++) {
@@ -487,15 +485,15 @@ const add = (name, f) => { PICTURES[name] = f; };
 
 // kept upside down: the menu wants it so
 add('background', t => { const o = empty(W, H), n = W * H; for (let i = 0; i < n; i++) { const p = (n - 1 - i) * 3; for (let c = 0; c < 3; c++) o.d[i * 4 + c] = t.bg[p + c]; o.d[i * 4 + 3] = 1; } return o; });
-add('bg-title', t => over(t.part(0, 60), glass(t, W, 60, [490, 9, 142, 42], 21, { band: 13, shift: 14, soft: 4, haze: .09, veil: .18, shadow: .25 })));
+add('bg-title', t => over(t.part(0, 60), glass(t, W, 60, [490, 9, 142, 42], 21, { band: 13, shift: 14, soft: 4, haze: .09, veil: .18, shadow: .25, fade: true })));
 add('tips-bar-bg', t => glass(t, W, 60, [8, 6, 624, 48], 24, { band: 15, shift: 17, soft: 5, haze: .08, veil: .28, shadow: .25, pos: [0, 420] }));
 add('miyoo-topbar', t => wordmark(t, empty(148, 42), 1, 21, 25));
 
 // main menu: each card has the piece of background that is behind it
 for (const [name, g, i] of [['favorite', 'star', 0], ['game', 'game', 1], ['app', 'grid', 2], ['setting', 'gear', 3], ['recent', 'clock', 0], ['retroarch', 'arcade', 2]]) {
     const pos = [10 + 155 * i, 66];
-    add('ic-' + name + '-f', t => shadowed(glass(t, 156, 328, [5, 14, 146, 262], 32, { band: 24, shift: 27, soft: 1.6, haze: .15, shine: 1.25, shadow: .55, halo: true, pos }), t.glyph(g, 92), 32, 64, t.symbol));
-    add('ic-' + name + '-n', t => shadowed(glass(t, 156, 328, [11, 28, 134, 238], 28, { band: 20, shift: 21, soft: 5, haze: .06, veil: .26, shine: .75, shadow: .35, pos }), t.glyph(g, 78), 39, 75, t.symbol, .74));
+    add('ic-' + name + '-f', t => shadowed(glass(t, 156, 328, [5, 14, 146, 262], 32, { band: 24, shift: 27, soft: 1.6, haze: .15, shine: 1.25, shadow: .55, halo: true, fade: true, pos }), t.glyph(g, 92), 32, 64, t.symbol));
+    add('ic-' + name + '-n', t => shadowed(glass(t, 156, 328, [11, 28, 134, 238], 28, { band: 20, shift: 21, soft: 5, haze: .06, veil: .26, shine: .75, shadow: .35, fade: true, pos }), t.glyph(g, 78), 39, 75, t.symbol, .74));
 }
 add('dot-a', t => paint(empty(24, 14), mask(24, 14, c => disc(c, 12, 7, 5)), 0, 0, t.symbol));
 add('dot-n', t => paint(empty(24, 14), mask(24, 14, c => disc(c, 12, 7, 3.5)), 0, 0, t.symbol, .42));
@@ -506,7 +504,13 @@ const ROW = { body: .10, edge: .14, veil: .24, border: 1.25 };
 add('bg-list-s', t => chosen(t, W, 60, [8, 4, 624, 52], 20, ROW));
 add('bg-list-l', t => chosen(t, W, 90, [8, 4, 624, 82], 24, ROW));
 for (let n = 7; n <= 20; n++) { const h = Math.floor(360 / n); add('bg-list-s_' + n, t => chosen(t, W, h, [8, 1, 624, h - 2], Math.min(20, (h - 2) / 2 - .5), ROW)); }
-add('preview-bg', t => over(t.part(60, 420, 384), glass(t, 256, 360, [0, 6, 250, 348], 26, { band: 20, shift: 22, soft: 5, haze: .08, veil: .16, shadow: .45, pos: [384, 60] })));
+// The selected row passes behind the box art panel: the corners on its side are cut out, so that the row ends on the curve of the glass.
+add('preview-bg', t => {
+    const im = over(t.part(60, 420, 384), glass(t, 256, 360, [0, 1, 250, 358], 26, { band: 20, shift: 22, soft: 5, haze: .08, veil: .16, shadow: .45, pos: [384, 60] }));
+    const r = Math.ceil(t.corner(26, 250, 358)), s = shape(256, 360, 0, 1, 250, 358, t.corner(26, 250, 358));
+    for (let j = 0; j < 360; j++) if (j < r + 1 || j >= 359 - r) for (let k = 0; k < r; k++) im.d[(j * 256 + k) * 4 + 3] = inside(s, j * 256 + k);
+    return im;
+});
 add('div-line-h', t => empty(W, 4));
 add('div-line-v-01', t => empty(4, 360));
 add('thumb-default', t => shadowed(clear(t, 212, 304, [4, 4, 204, 296], 24, { veil: .30 }), glyph('photo', 92), 60, 106, t.symbol, .70));
@@ -516,8 +520,8 @@ add('ic-favorite-mark', t => {
     for (let i = 0; i < o.d.length; i++) o.d[i] = clamp01(o.d[i] * 3);
     return paint(paint(empty(34, 39), o, 1, 3), s, 5, 7, t.accent);
 });
-add('num-bg', t => paint(empty(44, 24), mask(44, 24, c => box(c, 0, 0, 44, 24, 12)), 0, 0, WHITE, .95));
-add('list-num', t => { const a = empty(90, 14); for (let i = 0; i < 10; i++) t.text(a, 9 * i + 4.5, 7, String(i), 13, 700, { color: hex('#2a1650'), anchor: 'm', shadow: false }); return a; });
+add('num-bg', t => paint(empty(46, 24), mask(46, 24, c => box(c, 0, 0, 46, 24, 12)), 0, 0, WHITE, .95));
+add('list-num', t => { const a = empty(80, 14); for (let i = 0; i < 10; i++) t.text(a, 8 * i + 4, 7, String(i), 12, 700, { color: hex('#2a1650'), anchor: 'm', shadow: false }); return a; });
 
 // console and app grids
 add('bg-game-item-n', t => empty(154, 170));
@@ -525,11 +529,11 @@ add('bg-game-item-f', t => chosen(t, 154, 170, [4, 4, 146, 160], 26, { body: .12
 add('bg-ra-list-item', t => chosen(t, 214, 120, [4, 4, 204, 110], 24, { body: .12, veil: .20 }));
 add('bg-button-f', t => chosen(t, 232, 68, [4, 6, 224, 56], 28, { body: .14, veil: .10 }));
 
-// over the screen: almost opaque, so that the text behind does not show
+// over the screen: opaque, so that the text behind does not show
 for (let n = 1; n <= 6; n++)
-    add('bg-pop-menu-' + n, t => glass(t, 385, 60 * n + 10, [6, 1, 372, 60 * n + 2], 26, { band: 18, shift: 22, soft: 14, haze: .07, veil: .30, shine: .9, shadow: .5, alpha: .97 }));
-add('bg-list-popup-s', t => chosen(t, 385, 60, [13, 6, 358, 49], 20, { body: .12, veil: 0 }));
-add('pop-bg', t => glass(t, W, 330, [24, 1, 592, 300], 34, { band: 24, shift: 28, soft: 14, haze: .07, veil: .34, shine: .9, shadow: .5, pos: [0, 75], alpha: .97 }));
+    add('bg-pop-menu-' + n, t => glass(t, 385, 60 * n + 10, [3, 1, 378, 60 * n], 26, { band: 18, shift: 22, soft: 14, haze: .07, veil: .30, shine: .9, shadow: .5, fade: true }));
+add('bg-list-popup-s', t => chosen(t, 385, 60, [8, 6, 368, 49], 21, { body: .12, veil: 0 }));
+add('pop-bg', t => glass(t, W, 330, [24, 1, 592, 300], 34, { band: 24, shift: 28, soft: 14, haze: .07, veil: .34, shine: .9, shadow: .5, pos: [0, 75] }));
 
 // Tweaks: its tiles, and the box of the dialogs (a third of it is a corner, the middle is repeated)
 add('extra/tweaks-tile-n', t => clear(t, 196, 160, [1, 1, 194, 158], 24, { body: .09, veil: .24 }));
@@ -574,8 +578,9 @@ add('icon-START-54', t => {
 add('header-badge', t => { const s = shape(32, 32, 0, 0, 32, 32, t.corner(10, 32, 32)), l = { w: 32, h: 32, d: new Float32Array(1024) }; for (let i = 0; i < 1024; i++) l.d[i] = rim(s, i) * .8; return paint(paint(empty(32, 32), fillMask(s), 0, 0, t.solid), l, 0, 0); });
 
 // battery and Wi-Fi
+// The width of the picture decides where the menu puts it: 100 leaves room for "100%" on the right.
 function battery(level, color = WHITE, charging = false) {
-    const im = paint(empty(88, 48), mask(88, 48, c => {
+    const im = paint(empty(100, 48), mask(100, 48, c => {
         c.lineWidth = 1.7; c.beginPath(); c.roundRect(1.85, 16.85, 24.3, 14.3, 4.15); c.stroke(); box(c, 28.2, 21, 30.4, 27, 1);
         if (level) box(c, 4, 19, 4 + 20 * level, 29, 2.4);
     }), 0, 0, color);
@@ -587,9 +592,8 @@ add('ic-power-charge-100%', t => battery(1, hex('#7ef0a0'), true));
 for (let n = 1; n <= 4; n++)
     add('icon-wifi-signal-0' + n, t => {
         const part = on => mask(46, 46, c => {
-            c.lineCap = 'butt'; c.lineWidth = 3.3;
-            [6.5, 13, 19.5].forEach((r, i) => { if ((i < n - 1) === on) { c.beginPath(); c.arc(23, 34, r - 1.65, 226 * Math.PI / 180, 314 * Math.PI / 180); c.stroke(); } });
-            if (on) disc(c, 23, 33.5, 3);
+            c.lineCap = 'round'; c.lineWidth = 3.3;
+            [7.2, 13.7, 20.2].forEach((r, i) => { if ((i < n - 1) === on) { c.beginPath(); c.arc(27, 35, r - 1.65, 226 * Math.PI / 180, 314 * Math.PI / 180); c.stroke(); } });
         });
         return paint(paint(empty(46, 46), part(false), 0, 0, t.symbol, .25), part(true), 0, 0, t.symbol);
     });
@@ -680,7 +684,7 @@ function frame(t, title, badge, hints, count, as) {
         if (badge) { over(im, t.img('header-badge'), 16, 14); const s = as.symbols['header/' + badge]; over(im, s, Math.round(32 - s.w / 2), Math.round(30 - s.h / 2)); }
         t.text(im, badge ? 60 : 20, 29.5, title, 25, 700);
     }
-    over(im, t.img('icon-wifi-signal-03'), 505, 7); over(im, t.img('power-50%-icon'), 552, 6); t.text(im, 588, 30, '56%', 16, 500);
+    over(im, t.img('icon-wifi-signal-03'), 492, 7); over(im, t.img('power-50%-icon'), 546, 6); t.text(im, 582, 30, '56%', chargeSize(t), 500);
     over(im, t.img('tips-bar-bg'), 0, 420);
     hints.forEach(([b, s], i) => { over(im, t.img('icon-' + b + '-54'), 20 + 156 * i, 434); t.text(im, 57 + 157 * i, 450, s, 22, 500, { slant: true }); });
     if (count) t.text(im, 615, 450, count, 22, 500, { anchor: 'r', slant: true });
@@ -790,12 +794,14 @@ function zip(files) { // [name, bytes]; not compressed again: PNGs already are
     e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, size, true); e.setUint32(16, at, true);
     return new Blob([...parts, ...index, new Uint8Array(e.buffer)], { type: 'application/zip' });
 }
+// The size of the battery text: "100%" has to end before the curve of the glass, also in the wider fonts.
+function chargeSize(t) { let size = 16; while (size > 10 && t.width('100%', size, 500) > 42.5) size--; return size; }
 function config(t) {
     const p = t.p, [, , larger = 1, only] = FONTS[p.font], n = size => Math.round(size * larger), f = w => p.font + '-' + (only || w) + '.ttf', ink = toHex(t.ink), pale = toHex(t.pale), value = toHex(t.value), face = p.font === 'Exo2' ? 'Exo 2' : p.font === 'Jersey10' ? 'Jersey 10' : p.font;
     return JSON.stringify({
         name: p.name, author: p.author || 'Unknown',
         description: 'Liquid glass look by Guilhermecmt, made with the RedOnion theme creator. White symbols from Silky RedOnion by DiMo + fireball33x. Font: ' + face + '.',
-        batteryPercentage: { visible: true, font: f(500), color: ink, size: n(16), offsetX: 36, fixed: true },
+        batteryPercentage: { visible: true, font: f(500), color: ink, size: n(chargeSize(t)), offsetX: 36, fixed: true },
         title: { font: f(700), size: n(25), color: ink, align: 'left' },
         hint: { font: f(500), size: n(22), color: ink },
         currentpage: { color: ink }, total: { color: ink },
